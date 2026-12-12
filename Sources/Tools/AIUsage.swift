@@ -67,7 +67,7 @@ struct AIUsage: Codable, Equatable {
     /// text-only chunks.
     static func chunkUsage(provider: AIProvider, json: [String: Any]) -> AIUsage? {
         switch provider {
-        case .chatgpt, .custom, .balitech:
+        case .chatgpt, .custom, .balitech, .metaAPI:
             guard let usage = json["usage"] as? [String: Any] else { return nil }
             return fromOpenAIUsage(usage)
         case .gemini:

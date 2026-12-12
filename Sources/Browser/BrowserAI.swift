@@ -15,10 +15,12 @@ import Speech
 // chat/completions endpoint (the user's own proxy/gateway): same request
 // shape as ChatGPT — POST, Bearer key, {"model","stream","messages"} —
 // against a user-supplied base URL, with a user-supplied model name.
-// Meta does not publish a public API
-// for the Meta AI assistant, so "Muse" is an honest web hand-off: it
-// opens meta.ai in a new tab and copies the question + page context for
-// pasting. It is labelled that way in the UI and never fakes an answer.
+// "Meta API" is Meta's public Model API (dev.meta.ai, OpenAI-compatible
+// chat/completions at api.meta.ai/v1, user's own key): Ember/Wonder
+// models on a fixed endpoint. "Muse" stays an honest web hand-off for
+// the Meta AI assistant: it opens meta.ai in a new tab and copies the
+// question + page context for pasting. It is labelled that way in the
+// UI and never fakes an answer.
 
 enum AIProvider: String, CaseIterable, Identifiable {
     case gemini = "Gemini"
@@ -26,11 +28,16 @@ enum AIProvider: String, CaseIterable, Identifiable {
     case claude = "Claude"
     case balitech = "Balitech"
     case custom = "Custom"
+    case metaAPI = "Meta API"
     case meta = "Muse"
 
     /// Balitech's fixed gateway base URL — unlike Custom, the
     /// endpoint is not user-editable.
     static let balitechBaseURL = "https://balitechsolution.com/v3"
+
+    /// Meta Model API base URL (dev.meta.ai) — unlike Custom, the
+    /// endpoint is not user-editable.
+    static let metaAPIBaseURL = "https://api.meta.ai/v1"
 
     /// One entry of the Balitech catalog (verified 2026-11-24 at
     /// https://balitechsolution.com/katalog-model/: 30 active models).
@@ -228,6 +235,27 @@ enum AIProvider: String, CaseIterable, Identifiable {
         )
     }
 
+    /// Muse text models served by the Meta Model API
+    /// (announced 8 Dec 2026): Ember 1.1 is the small/cheap model —
+    /// free on the Model API through 15 Dec 2026 11:59pm PT, then
+    /// $0.07 input / $0.35 output per 1M tokens; Ember 1.0 is its
+    /// predecessor; Wonder 1.0 is the frontier model (preview,
+    /// $4.00/$20.00). Only chat/completions models are listed.
+    struct MetaAPIModel: Hashable {
+        let id: String
+        let name: String
+    }
+
+    static let metaAPIModels: [MetaAPIModel] = [
+        MetaAPIModel(id: "muse-ember-1.1", name: "Muse Ember 1.1"),
+        MetaAPIModel(id: "muse-ember-1.0", name: "Muse Ember 1.0"),
+        MetaAPIModel(id: "muse-wonder-1.0", name: "Muse Wonder 1.0"),
+    ]
+
+    static func isMetaAPICatalogModel(_ id: String) -> Bool {
+        metaAPIModels.contains(where: { $0.id == id })
+    }
+
     /// Current OpenAI image models from the model catalog
     /// (verified 2026-11-24) for the Images API. Older image models
     /// (gpt-image-1, DALL-E) are deprecated/shut down.
@@ -250,6 +278,7 @@ enum AIProvider: String, CaseIterable, Identifiable {
         case .claude: return "claude-haiku-4-5"
         case .balitech: return "bt/deepseek-v4.1-flash"
         case .custom: return "deepseek-v4.1-flash"
+        case .metaAPI: return "muse-ember-1.1"
         case .meta: return ""
         }
     }
@@ -261,6 +290,7 @@ enum AIProvider: String, CaseIterable, Identifiable {
         case .claude: return "https://console.anthropic.com/settings/keys"
         case .balitech: return "https://console.balitechsolution.com"
         case .custom: return nil
+        case .metaAPI: return "https://dev.meta.ai"
         case .meta: return nil
         }
     }
@@ -272,6 +302,7 @@ enum AIProvider: String, CaseIterable, Identifiable {
         case .claude: return "Berbayar — butuh saldo di akun Anthropic."
         case .balitech: return "Gateway Balitechsolution (format OpenAI) — endpoint sudah diatur, isi model dan API key di bawah. Hanya request teks; gambar ditolak gateway-nya."
         case .custom: return "Endpoint sendiri yang kompatibel dengan OpenAI (format chat/completions). Isi URL dasar, model, dan API key di bawah."
+        case .metaAPI: return "Meta Model API (format OpenAI) — endpoint sudah diatur, isi model dan API key di bawah. Ember 1.1 gratis sampai 15 Des 2026; sesudahnya berbayar per token."
         case .meta: return "Meta tidak menyediakan API publik untuk asisten Meta AI."
         }
     }
@@ -1105,6 +1136,9 @@ enum AIClient {
         } else if provider == .balitech {
             guard let url = chatCompletionsURL(baseURL: AIProvider.balitechBaseURL) else { return nil }
             urlString = url.absoluteString
+        } else if provider == .metaAPI {
+            guard let url = chatCompletionsURL(baseURL: AIProvider.metaAPIBaseURL) else { return nil }
+            urlString = url.absoluteString
         } else {
             urlString = "https://api.openai.com/v1/chat/completions"
         }
@@ -1156,10 +1190,11 @@ enum AIClient {
                 "contents": contents,
             ])
             return req
-        case .chatgpt, .custom, .balitech:
+        case .chatgpt, .custom, .balitech, .metaAPI:
             // Same OpenAI chat/completions shape as makeRequest; Custom
             // points it at the user's own base URL, Balitech at the
-            // fixed Balitechsolution gateway.
+            // fixed Balitechsolution gateway, Meta API at the fixed
+            // Meta Model API base URL.
             let apiMessages: [[String: Any]] = [["role": "system", "content": system]]
                 + openAIHistoryMessages(recent: recent, lastText: lastText, media: media)
             return makeOpenAIChatRequest(provider: provider, model: model, apiKey: apiKey, endpoint: endpoint, apiMessages: apiMessages, tools: tools)
@@ -1253,16 +1288,20 @@ enum AIClient {
             }
             req.httpBody = try? JSONSerialization.data(withJSONObject: ["contents": [["parts": parts]]])
             return req
-        case .chatgpt, .custom, .balitech:
+        case .chatgpt, .custom, .balitech, .metaAPI:
             // Same OpenAI chat/completions shape; Custom just points it
             // at the user's own base URL instead of api.openai.com,
-            // Balitech at the fixed Balitechsolution gateway.
+            // Balitech at the fixed Balitechsolution gateway, Meta API
+            // at the fixed Meta Model API base URL.
             let urlString: String
             if provider == .custom {
                 guard let url = chatCompletionsURL(baseURL: endpoint) else { return nil }
                 urlString = url.absoluteString
             } else if provider == .balitech {
                 guard let url = chatCompletionsURL(baseURL: AIProvider.balitechBaseURL) else { return nil }
+                urlString = url.absoluteString
+            } else if provider == .metaAPI {
+                guard let url = chatCompletionsURL(baseURL: AIProvider.metaAPIBaseURL) else { return nil }
                 urlString = url.absoluteString
             } else {
                 urlString = "https://api.openai.com/v1/chat/completions"
@@ -1402,7 +1441,7 @@ enum AIClient {
                   let firstPart = parts.first,
                   let text = firstPart["text"] as? String else { return nil }
             return text
-        case .chatgpt, .custom, .balitech:
+        case .chatgpt, .custom, .balitech, .metaAPI:
             guard let choices = json["choices"] as? [[String: Any]],
                   let first = choices.first,
                   let delta = first["delta"] as? [String: Any],
@@ -1622,6 +1661,30 @@ struct AskAIView: View {
                                 .padding(.horizontal, 12).padding(.vertical, 10)
                                 .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 10))
                                 if !AIProvider.knownModelIDs(for: .claude, settings: store.browserSettings).contains(model) {
+                                    TextField("Model", text: $model)
+                                        .focused($fieldFocused)
+                                        .autocapitalization(.none).autocorrectionDisabled()
+                                        .padding(.horizontal, 12).padding(.vertical, 10)
+                                        .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 10))
+                                }
+                                Text(model).font(.caption).foregroundStyle(.secondary)
+                            } else if provider == .metaAPI {
+                                Picker("Model", selection: AIProvider.modelPickerBinding(model: $model, known: AIProvider.knownModelIDs(for: .metaAPI, settings: store.browserSettings))) {
+                                    ForEach(AIProvider.metaAPIModels, id: \.id) { m in
+                                        Text(m.name).tag(m.id)
+                                    }
+                                    ForEach((store.browserSettings.aiDiscoveredModels[AIProvider.metaAPI.rawValue] ?? []).filter { !AIProvider.isMetaAPICatalogModel($0) }, id: \.self) { id in
+                                        Text(id).tag(id)
+                                    }
+                                    ForEach(store.browserSettings.aiCustomModels[AIProvider.metaAPI.rawValue] ?? [], id: \.self) { id in
+                                        Text(id).tag(id)
+                                    }
+                                    Text("Kustom…").tag(AIProvider.modelCustomTag)
+                                }
+                                .pickerStyle(.menu)
+                                .padding(.horizontal, 12).padding(.vertical, 10)
+                                .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 10))
+                                if !AIProvider.knownModelIDs(for: .metaAPI, settings: store.browserSettings).contains(model) {
                                     TextField("Model", text: $model)
                                         .focused($fieldFocused)
                                         .autocapitalization(.none).autocorrectionDisabled()

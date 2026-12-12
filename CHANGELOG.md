@@ -1,3 +1,7 @@
+## [1.2.82] - 2026-12-13
+
+- Provider AI baru "Meta API" (Meta Model API, format OpenAI, endpoint tetap api.meta.ai/v1, kunci sendiri di Keychain): katalog Muse Ember 1.1 (default), Ember 1.0, dan Wonder 1.0; tampil di Pengaturan → AI, Ask AI, tab AI, dan Native Mac. Ember 1.1 gratis di Model API sampai 15 Des 2026 23:59 PT, sesudahnya $0,07/$0,35 per 1 juta token. "Muse" (web hand-off ke meta.ai) tidak berubah. Fallback baca meter "Coba baca pakai AI" kini bisa memilih Meta API sebagai pengganti Gemini — tetap hanya atas ketukan tombol, hanya potongan display yang dikirim, default tetap Gemini. Akurasi Ember di foto meter BELUM terbukti (hanya Gemini yang terbukti di foto ghosting) — uji perangkat di foto yang sama wajib sebelum dipercaya.
+
 ## [1.2.81] - 2026-12-12
 
 - Perbaikan letak koma terkendala AVG (Swift, semua mesin pembaca): kalau bacaan apa adanya tidak cocok dengan AVG, semua penempatan koma dicoba dengan urutan digit dipertahankan dan dipilih kombinasi yang rata-ratanya cocok dengan AVG dalam toleransi pembulatan tampil — tanpa mengubah satu digit pun. Kasus perangkat 1.2.80 yang dibuktikan: "1056" + AVG 1,086 → 1,056. Digit yang hilang/rusak (885, 95,6/98,3, 7,775) tetap tidak cocok dan tampil apa adanya untuk koreksi manual; status baru "Cocok setelah perbaikan koma" di layar konfirmasi. Tidak ada perubahan bobot model.

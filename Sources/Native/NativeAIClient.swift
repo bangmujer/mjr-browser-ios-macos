@@ -26,11 +26,16 @@ enum AIProvider: String, CaseIterable, Identifiable {
     case claude = "Claude"
     case balitech = "Balitech"
     case custom = "Custom"
+    case metaAPI = "Meta API"
     case meta = "Muse"
 
     /// Balitech's fixed gateway base URL — unlike Custom, the
     /// endpoint is not user-editable.
     static let balitechBaseURL = "https://balitechsolution.com/v3"
+
+    /// Meta Model API base URL (dev.meta.ai) — unlike Custom, the
+    /// endpoint is not user-editable.
+    static let metaAPIBaseURL = "https://api.meta.ai/v1"
 
     /// One entry of the Balitech catalog (verified 2026-11-24 at
     /// https://balitechsolution.com/katalog-model/: 30 active models).
@@ -228,6 +233,38 @@ enum AIProvider: String, CaseIterable, Identifiable {
         )
     }
 
+    /// Muse text models served by the Meta Model API
+    /// (announced 8 Dec 2026): Ember 1.1 is the small/cheap model —
+    /// free on the Model API through 15 Dec 2026 11:59pm PT, then
+    /// $0.07 input / $0.35 output per 1M tokens; Ember 1.0 is its
+    /// predecessor; Wonder 1.0 is the frontier model (preview,
+    /// $4.00/$20.00). Only chat/completions models are listed.
+    struct MetaAPIModel: Hashable {
+        let id: String
+        let name: String
+    }
+
+    static let metaAPIModels: [MetaAPIModel] = [
+        MetaAPIModel(id: "muse-ember-1.1", name: "Muse Ember 1.1"),
+        MetaAPIModel(id: "muse-ember-1.0", name: "Muse Ember 1.0"),
+        MetaAPIModel(id: "muse-wonder-1.0", name: "Muse Wonder 1.0"),
+    ]
+
+    static let metaAPICustomTag = "__kustom__"
+
+    static func isMetaAPICatalogModel(_ id: String) -> Bool {
+        metaAPIModels.contains(where: { $0.id == id })
+    }
+
+    /// Picker selection for the Meta API model dropdown: a catalog id
+    /// selects its row, anything else selects "Kustom…".
+    static func metaAPIModelPickerBinding(model: Binding<String>) -> Binding<String> {
+        Binding(
+            get: { isMetaAPICatalogModel(model.wrappedValue) ? model.wrappedValue : metaAPICustomTag },
+            set: { if $0 != metaAPICustomTag { model.wrappedValue = $0 } }
+        )
+    }
+
     /// Current OpenAI image models from the model catalog
     /// (verified 2026-11-24) for the Images API. Older image models
     /// (gpt-image-1, DALL-E) are deprecated/shut down.
@@ -250,6 +287,7 @@ enum AIProvider: String, CaseIterable, Identifiable {
         case .claude: return "claude-haiku-4-5"
         case .balitech: return "bt/deepseek-v4.1-flash"
         case .custom: return "deepseek-v4.1-flash"
+        case .metaAPI: return "muse-ember-1.1"
         case .meta: return ""
         }
     }
@@ -261,6 +299,7 @@ enum AIProvider: String, CaseIterable, Identifiable {
         case .claude: return "https://console.anthropic.com/settings/keys"
         case .balitech: return "https://console.balitechsolution.com"
         case .custom: return nil
+        case .metaAPI: return "https://dev.meta.ai"
         case .meta: return nil
         }
     }
@@ -272,6 +311,7 @@ enum AIProvider: String, CaseIterable, Identifiable {
         case .claude: return "Berbayar — butuh saldo di akun Anthropic."
         case .balitech: return "Gateway Balitechsolution (format OpenAI) — endpoint sudah diatur, isi model dan API key di bawah. Hanya request teks; gambar ditolak gateway-nya."
         case .custom: return "Endpoint sendiri yang kompatibel dengan OpenAI (format chat/completions). Isi URL dasar, model, dan API key di bawah."
+        case .metaAPI: return "Meta Model API (format OpenAI) — endpoint sudah diatur, isi model dan API key di bawah. Ember 1.1 gratis sampai 15 Des 2026; sesudahnya berbayar per token."
         case .meta: return "Meta tidak menyediakan API publik untuk asisten Meta AI."
         }
     }
@@ -644,7 +684,7 @@ enum NativeAIClient {
     }
 
     /// POSTs to an OpenAI chat/completions URL (OpenAI itself, a
-    /// Custom base URL, or the fixed Balitech gateway).
+    /// Custom base URL, or the fixed Balitech/Meta API gateways).
     private static func makeOpenAIChatRequest(provider: AIProvider, model: String, apiKey: String, endpoint: String, apiMessages: [[String: Any]]) -> URLRequest? {
         let urlString: String
         if provider == .custom {
@@ -652,6 +692,9 @@ enum NativeAIClient {
             urlString = url.absoluteString
         } else if provider == .balitech {
             guard let url = chatCompletionsURL(baseURL: AIProvider.balitechBaseURL) else { return nil }
+            urlString = url.absoluteString
+        } else if provider == .metaAPI {
+            guard let url = chatCompletionsURL(baseURL: AIProvider.metaAPIBaseURL) else { return nil }
             urlString = url.absoluteString
         } else {
             urlString = "https://api.openai.com/v1/chat/completions"
@@ -700,10 +743,11 @@ enum NativeAIClient {
                 "contents": contents,
             ])
             return req
-        case .chatgpt, .custom, .balitech:
+        case .chatgpt, .custom, .balitech, .metaAPI:
             // Same OpenAI chat/completions shape as makeRequest; Custom
             // points it at the user's own base URL, Balitech at the
-            // fixed Balitechsolution gateway.
+            // fixed Balitechsolution gateway, Meta API at the fixed
+            // Meta Model API base URL.
             let apiMessages: [[String: Any]] = [["role": "system", "content": system]]
                 + openAIHistoryMessages(recent: recent, lastText: lastText, media: media)
             return makeOpenAIChatRequest(provider: provider, model: model, apiKey: apiKey, endpoint: endpoint, apiMessages: apiMessages)
@@ -834,7 +878,7 @@ enum NativeAIClient {
                   let firstPart = parts.first,
                   let text = firstPart["text"] as? String else { return nil }
             return text
-        case .chatgpt, .custom, .balitech:
+        case .chatgpt, .custom, .balitech, .metaAPI:
             guard let choices = json["choices"] as? [[String: Any]],
                   let first = choices.first,
                   let delta = first["delta"] as? [String: Any],

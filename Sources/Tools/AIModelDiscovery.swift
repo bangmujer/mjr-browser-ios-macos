@@ -5,7 +5,7 @@ import SwiftUI
 // base URL (GET .../models), and user-added custom models.
 //
 // Every provider the app talks to publishes a list endpoint: OpenAI-shape
-// gateways (ChatGPT, Balitech, any Custom endpoint) expose GET
+// gateways (ChatGPT, Balitech, Meta API, any Custom endpoint) expose GET
 // {base}/models, Gemini exposes GET /v1beta/models, Claude exposes GET
 // /v1/models. The fetched ids are cached in BrowserSettings
 // (aiDiscoveredModels) so the picker works offline; "Muat model dari
@@ -52,6 +52,8 @@ enum ModelDiscovery {
             return URL(string: "https://api.openai.com/v1/models")
         case .balitech:
             return URL(string: AIProvider.balitechBaseURL + "/models")
+        case .metaAPI:
+            return URL(string: AIProvider.metaAPIBaseURL + "/models")
         case .custom:
             var base = endpoint.trimmingCharacters(in: .whitespacesAndNewlines)
             while base.hasSuffix("/") { base.removeLast() }
@@ -89,7 +91,7 @@ enum ModelDiscovery {
         case .claude:
             if !key.isEmpty { req.setValue(key, forHTTPHeaderField: "x-api-key") }
             req.setValue("2023-06-01", forHTTPHeaderField: "anthropic-version")
-        case .chatgpt, .balitech, .custom:
+        case .chatgpt, .balitech, .custom, .metaAPI:
             if !key.isEmpty { req.setValue("Bearer \(key)", forHTTPHeaderField: "Authorization") }
         case .meta:
             completion(.failure(.noEndpoint))
@@ -167,6 +169,7 @@ extension AIProvider {
         case .gemini: return Self.geminiModels.map { CatalogEntry(id: $0.id, name: $0.name) }
         case .chatgpt: return Self.chatgptModels.map { CatalogEntry(id: $0.id, name: $0.name) }
         case .claude: return Self.claudeModels.map { CatalogEntry(id: $0.id, name: $0.name) }
+        case .metaAPI: return Self.metaAPIModels.map { CatalogEntry(id: $0.id, name: $0.name) }
         case .custom, .meta: return []
         }
     }

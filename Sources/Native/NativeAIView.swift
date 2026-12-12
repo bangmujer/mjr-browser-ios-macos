@@ -580,7 +580,7 @@ struct NativeAIView: View {
             Form {
                 Section("Provider") {
                     Picker("Provider", selection: $provider) {
-                        ForEach([AIProvider.gemini, .chatgpt, .claude, .balitech, .custom]) { p in
+                        ForEach([AIProvider.gemini, .chatgpt, .claude, .balitech, .metaAPI, .custom]) { p in
                             Text(p.displayName).tag(p)
                         }
                     }
@@ -641,6 +641,7 @@ struct NativeAIView: View {
         case .gemini: return !AIProvider.isGeminiCatalogModel(model)
         case .chatgpt: return !AIProvider.isChatGPTCatalogModel(model)
         case .claude: return !AIProvider.isClaudeCatalogModel(model)
+        case .metaAPI: return !AIProvider.isMetaAPICatalogModel(model)
         case .custom, .meta: return true
         }
     }
@@ -667,6 +668,11 @@ struct NativeAIView: View {
             Picker("Model", selection: AIProvider.claudeModelPickerBinding(model: $model)) {
                 ForEach(AIProvider.claudeModels, id: \.id) { m in Text(m.name).tag(m.id) }
                 Text("Kustom…").tag(AIProvider.claudeCustomTag)
+            }
+        case .metaAPI:
+            Picker("Model", selection: AIProvider.metaAPIModelPickerBinding(model: $model)) {
+                ForEach(AIProvider.metaAPIModels, id: \.id) { m in Text(m.name).tag(m.id) }
+                Text("Kustom…").tag(AIProvider.metaAPICustomTag)
             }
         case .custom, .meta:
             TextField("Nama model", text: $model)
