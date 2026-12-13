@@ -24,6 +24,10 @@ struct DevConsoleEntry: Identifiable {
     var time = Date()
     var level: String
     var text: String
+    var source: String = ""
+    var line: Int = 0
+    var column: Int = 0
+    var stack: String = ""
 }
 
 struct DevNetworkEntry: Identifiable {
@@ -88,10 +92,14 @@ enum DevToolsBridge {
         };
       });
       window.addEventListener('error', function(e) {
-        post({kind: 'console', level: 'error', text: (e.message || 'Script error') + (e.filename ? ' @ ' + e.filename + ':' + e.lineno : '')});
+        var estack = '';
+        try { estack = (e.error && e.error.stack) ? String(e.error.stack) : ''; } catch (e2) {}
+        post({kind: 'console', level: 'error', text: (e.message || 'Script error') + (e.filename ? ' @ ' + e.filename + ':' + e.lineno : ''), source: e.filename || '', line: e.lineno || 0, column: e.colno || 0, stack: estack});
       });
       window.addEventListener('unhandledrejection', function(e) {
-        post({kind: 'console', level: 'error', text: 'Unhandled rejection: ' + fmt(e.reason)});
+        var rstack = '';
+        try { rstack = (e.reason && e.reason.stack) ? String(e.reason.stack) : ''; } catch (e2) {}
+        post({kind: 'console', level: 'error', text: 'Unhandled rejection: ' + fmt(e.reason), stack: rstack});
       });
       var origFetch = window.fetch;
       // Body collection gate (audit v1.2.46 M2): response bodies are
@@ -286,7 +294,11 @@ enum DevToolsRouter {
             case "console":
                 let level = body["level"] as? String ?? "log"
                 let text = body["text"] as? String ?? ""
-                session.appendConsole(tabID: tabID, level: level, text: text)
+                session.appendConsole(tabID: tabID, level: level, text: text,
+                    source: body["source"] as? String ?? "",
+                    line: (body["line"] as? NSNumber)?.intValue ?? 0,
+                    column: (body["column"] as? NSNumber)?.intValue ?? 0,
+                    stack: body["stack"] as? String ?? "")
             case "network":
                 let entry = DevNetworkEntry(
                     method: body["method"] as? String ?? "GET",
@@ -433,6 +445,7 @@ struct DevToolsView: View {
     @State private var consoleFilter = 0
     @State private var netFilter = ""
     @State private var selectedEntry: DevNetworkEntry?
+    @State private var selectedConsoleEntry: DevConsoleEntry?
     @State private var harURL: URL?
     @State private var showHarShare = false
     @State private var domText = ""
@@ -566,7 +579,14 @@ struct DevToolsView: View {
                             Text(entry.text)
                                 .font(.system(.caption, design: .monospaced))
                                 .textSelection(.enabled)
+                                .multilineTextAlignment(.leading)
+                            Spacer(minLength: 0)
+                            Image(systemName: "chevron.right")
+                                .font(.caption2.weight(.semibold))
+                                .foregroundStyle(.tertiary)
                         }
+                        .contentShape(Rectangle())
+                        .onTapGesture { selectedConsoleEntry = entry }
                     }
                 }
             }
@@ -582,6 +602,7 @@ struct DevToolsView: View {
             }
             .padding(12)
         }
+        .sheet(item: $selectedConsoleEntry) { entry in ConsoleDetailView(entry: entry).mjrSheetGlass().scrollContentBackground(.hidden) }
     }
 
     private func runJS() {
@@ -939,6 +960,80 @@ struct DevToolsView: View {
 }
 
 // MARK: - Network request/response detail
+
+// MARK: - Console entry detail (v1.2.85): tap a console row to see
+// everything the bridge captured — source:line:column and the stack.
+// Cross-origin errors arrive sanitized ("Script error.", no source or
+// stack); the sheet says so instead of showing an empty detail.
+struct ConsoleDetailView: View {
+    var entry: DevConsoleEntry
+    @Environment(\.dismiss) var dismiss
+
+    private var sourceLine: String {
+        guard !entry.source.isEmpty else { return "" }
+        var s = entry.source
+        if entry.line > 0 {
+            s += ":\(entry.line)"
+            if entry.column > 0 { s += ":\(entry.column)" }
+        }
+        return s
+    }
+
+    private var hasStack: Bool {
+        !entry.stack.isEmpty && entry.stack != entry.text
+    }
+
+    private var isSanitized: Bool {
+        entry.level == "error" && entry.source.isEmpty && entry.stack.isEmpty
+    }
+
+    var body: some View {
+        NavigationStack {
+            List {
+                Section("Entri") {
+                    detailRow("Waktu", DevToolsView.timeFormatter.string(from: entry.time))
+                    detailRow("Level", entry.level)
+                }
+                Section("Pesan") {
+                    Text(entry.text)
+                        .font(.system(.callout, design: .monospaced))
+                        .textSelection(.enabled)
+                }
+                if !sourceLine.isEmpty {
+                    Section("Sumber") {
+                        Text(sourceLine)
+                            .font(.system(.callout, design: .monospaced))
+                            .textSelection(.enabled)
+                    }
+                }
+                if hasStack {
+                    Section("Stack") {
+                        Text(entry.stack)
+                            .font(.system(.caption, design: .monospaced))
+                            .textSelection(.enabled)
+                    }
+                }
+                if isSanitized {
+                    Section("Detail") {
+                        Text("Detail tidak tersedia: browser menyembunyikan sumber error lintas origin, sehingga yang tercatat hanya pesan “Script error.”. Kalau errornya dari script halaman yang sama origin-nya, sumber dan stack akan tampil di sini.")
+                            .font(.callout)
+                            .foregroundStyle(.secondary)
+                    }
+                }
+            }
+            .navigationTitle("Detail console")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Selesai") { dismiss() } } }
+        }
+    }
+
+    private func detailRow(_ label: String, _ value: String) -> some View {
+        HStack(alignment: .top, spacing: 8) {
+            Text(label).font(.caption).foregroundStyle(.secondary).frame(width: 90, alignment: .leading)
+            Text(value).font(.caption).textSelection(.enabled)
+        }
+    }
+}
 
 struct NetworkDetailView: View {
     var entry: DevNetworkEntry

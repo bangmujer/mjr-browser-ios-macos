@@ -2425,8 +2425,8 @@ final class BrowserSession: ObservableObject {
         trimNetworkLog(tabID)
     }
 
-    func appendConsole(tabID: UUID, level: String, text: String) {
-        consoleLogs[tabID, default: []].append(DevConsoleEntry(level: level, text: text))
+    func appendConsole(tabID: UUID, level: String, text: String, source: String = "", line: Int = 0, column: Int = 0, stack: String = "") {
+        consoleLogs[tabID, default: []].append(DevConsoleEntry(level: level, text: text, source: source, line: line, column: column, stack: stack))
         if consoleLogs[tabID]?.count ?? 0 > 300 {
             consoleLogs[tabID]?.removeFirst((consoleLogs[tabID]?.count ?? 0) - 300)
         }

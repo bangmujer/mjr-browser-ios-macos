@@ -1,3 +1,7 @@
+## [1.2.85] - 2026-12-13
+
+- Detail console di DevTools: ketuk baris console mana saja untuk membuka sheet detail berisi pesan lengkap, sumber `file:baris:kolom`, dan stack trace kalau ada — bridge halaman kini menangkap `e.filename/lineno/colno` dan `e.error.stack` untuk error, serta stack untuk unhandled rejection. Error lintas origin yang tiba tersanitasi ("Script error." tanpa sumber/stack) ditandai terus terang di sheet sebagai detail yang tidak tersedia, bukan kosong diam-diam. Entri console lama tanpa detail tetap tampil seperti sebelumnya. BELUM terbukti di perangkat.
+
 ## [1.2.84] - 2026-12-13
 
 - Perbaikan build 1.2.83: nilai proxy dibaca dari AppSettings (struct yang benar) — pemakaian BrowserSettings.* di makeUIView menggagalkan compile Catalyst/Mac. Proxy browsing kini juga diterapkan live di updateUIView untuk semua tab termasuk incognito.
