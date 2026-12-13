@@ -3787,6 +3787,18 @@ final class BrowserSession: ObservableObject {
     } catch (e) {}
     return false;
   }
+  // v1.2.90: web inspeksi tidak memakai clearance pil (body
+  // padding-bottom) — atas pilihan user, konten mengalir sampai
+  // tepi bawah dan lewat di bawah pil/tab bar. Web lain tidak
+  // berubah. applyBodyPad() mengembalikan padding ke nilai asli
+  // halaman saat eff 0, jadi tidak ada sisa yang menumpuk.
+  function isInspectionHost() {
+    try {
+      var host = window.location.hostname || '';
+      return host === '10.128.4.218' || host === '100.76.131.107';
+    } catch (e) {}
+    return false;
+  }
   function hasNativeGlass(el) {
     try {
       var cs = window.getComputedStyle(el);
@@ -4410,6 +4422,7 @@ final class BrowserSession: ObservableObject {
       if (!(z > 0)) z = 1;
       var pillTop = window.__mjrPillTop;
       var eff = 0;
+      if (!isInspectionHost()) {
       if (typeof pillTop === 'number' && pillTop > 0) {
         eff = Math.max(0, (window.innerHeight - (pillTop / z)) + 12);
       } else {
@@ -4420,6 +4433,7 @@ final class BrowserSession: ObservableObject {
         // yang sama di atas pil (pillTop = vh - px - 14).
         var cb = window.__mjrChromeBottom || 0;
         eff = Math.max(0, cb + 38);
+      }
       }
       var origAttr = body.getAttribute(BODY_PAD_ATTR);
       var orig = 0;

@@ -1,3 +1,7 @@
+## [1.2.90] - 2026-12-13
+
+- Web inspeksi saja: clearance pil (body padding-bottom dari lift script, ~103px) dihilangkan atas pilihan user — konten mengalir sampai tepi bawah dan lewat di bawah pil/tab bar; kartu terakhir di ujung scroll akan tertutup pil/tab bar di bagiannya. Web lain tidak berubah. BELUM terbukti di perangkat.
+
 ## [1.2.89] - 2026-12-13
 
 - Tema inspeksi v2.7.3: tab bar bawah (Inspect / Records / Abnormal / Profile) dipadatkan dari 99px menjadi 66px dengan padding bawah 5px, supaya ikon menengah seperti bar pivot YouTube (diagnosis perangkat: bar 369x99, padB 33px ruang mati, tombol 52px menempel di atas; pil sudah menempati zona safe-area). Margin, radius, dan gaya kaca tidak berubah; posisi tetap diatur lift script. BELUM terbukti di perangkat.
