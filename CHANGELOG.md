@@ -1,3 +1,7 @@
+## [1.2.83] - 2026-12-13
+
+- Proxy browsing (WKWebView): setting proxy yang sama (Pengaturan → Jaringan) kini juga berlaku untuk tab browser, bukan cuma download — API publik `WKWebsiteDataStore.proxyConfigurations` (iOS 17+), SOCKS5 untuk ByeDPIBg maupun HTTP CONNECT, tanpa VPN/Network Extension dan tanpa API privat. Dipasang ke data store sebelum WebView dibuat; toggle proxy me-reload tab aktif, edit host/port/type berlaku untuk navigasi berikutnya. Toggle mati = direct; proxy tidak terjangkau = halaman gagal dimuat dengan error yang terlihat, tidak dibypass diam-diam. Di iOS 16 ke bawah browsing tetap direct (download via proxy tidak berubah). Target Native Mac tidak punya WKWebView, jadi tidak terdampak. BELUM terbukti di perangkat — uji dengan ByeDPI On di 127.0.0.1:10800 wajib sebelum dipercaya.
+
 ## [1.2.82] - 2026-12-13
 
 - Provider AI baru "Meta API" (Meta Model API, format OpenAI, endpoint tetap api.meta.ai/v1, kunci sendiri di Keychain): katalog Muse Ember 1.1 (default), Ember 1.0, dan Wonder 1.0; tampil di Pengaturan → AI, Ask AI, tab AI, dan Native Mac. Ember 1.1 gratis di Model API sampai 15 Des 2026 23:59 PT, sesudahnya $0,07/$0,35 per 1 juta token. "Muse" (web hand-off ke meta.ai) tidak berubah. Fallback baca meter "Coba baca pakai AI" kini bisa memilih Meta API sebagai pengganti Gemini — tetap hanya atas ketukan tombol, hanya potongan display yang dikirim, default tetap Gemini. Akurasi Ember di foto meter BELUM terbukti (hanya Gemini yang terbukti di foto ghosting) — uji perangkat di foto yang sama wajib sebelum dipercaya.

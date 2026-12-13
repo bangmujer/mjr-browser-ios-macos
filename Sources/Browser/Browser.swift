@@ -6653,6 +6653,11 @@ struct BrowserWebView: UIViewRepresentable {
             config.websiteDataStore = WKWebsiteDataStore.nonPersistent()
             config.processPool = WKProcessPool()
         }
+        // v1.2.83: browsing proxy — pasang ke store konfigurasi ini SEBELUM
+        // WebView dibuat. Tab biasa berbagi store default (dipasang ulang ke
+        // store default juga saat setting proxy berubah, lewat onChange di
+        // bawah); tab incognito punya store non-persistent-nya sendiri.
+        BrowsingProxy.apply(to: config.websiteDataStore, enabled: settings.proxyEnabled, type: settings.proxyType, host: settings.proxyHost, port: settings.proxyPort)
         let webView = WKWebView(frame: .zero, configuration: config)
         webView.overrideUserInterfaceStyle = interfaceStyle
         webView.navigationDelegate = context.coordinator
@@ -8769,6 +8774,24 @@ struct BrowserView: View {
         .onChange(of: store.settings.themeName) { _ in
             session.applyWebInterfaceStyle(BrowserSession.webInterfaceStyle(for: store.settings.themeName))
             if session.selectedTab?.showsStartPage != true { session.reload() }
+        }
+        // v1.2.83: browsing proxy — pasang ulang ke store default bersama
+        // saat setting proxy berubah. Toggle on/off me-reload tab aktif
+        // supaya rute barunya langsung terasa (koneksi WebView yang sudah
+        // ada mempertahankan rute sebelumnya); edit host/port/type berlaku
+        // untuk navigasi berikutnya tanpa reload paksa.
+        .onChange(of: store.settings.proxyEnabled) { _ in
+            BrowsingProxy.applyToDefaultStore(enabled: store.settings.proxyEnabled, type: store.settings.proxyType, host: store.settings.proxyHost, port: store.settings.proxyPort)
+            if session.selectedTab?.showsStartPage != true { session.reload() }
+        }
+        .onChange(of: store.settings.proxyType) { _ in
+            BrowsingProxy.applyToDefaultStore(enabled: store.settings.proxyEnabled, type: store.settings.proxyType, host: store.settings.proxyHost, port: store.settings.proxyPort)
+        }
+        .onChange(of: store.settings.proxyHost) { _ in
+            BrowsingProxy.applyToDefaultStore(enabled: store.settings.proxyEnabled, type: store.settings.proxyType, host: store.settings.proxyHost, port: store.settings.proxyPort)
+        }
+        .onChange(of: store.settings.proxyPort) { _ in
+            BrowsingProxy.applyToDefaultStore(enabled: store.settings.proxyEnabled, type: store.settings.proxyType, host: store.settings.proxyHost, port: store.settings.proxyPort)
         }
         // Save open tabs when the app backgrounds or the browser
         // closes, so a swipe-out-of-recents restart restores them.

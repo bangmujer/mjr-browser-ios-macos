@@ -285,6 +285,7 @@ struct SettingsView: View {
                     Picker("Proxy type", selection: $store.settings.proxyType) { Text("HTTP").tag("HTTP"); Text("SOCKS").tag("SOCKS") }
                     TextField("Proxy host", text: $store.settings.proxyHost)
                     IntField("Proxy port", value: $store.settings.proxyPort, in: 1...65535)
+                    Text("Tab browser juga lewat proxy ini (butuh iOS 17+; di bawah itu hanya download yang lewat proxy). Kalau proxy tidak terjangkau, halaman gagal dimuat — tidak dibypass diam-diam.").font(.caption).foregroundStyle(.secondary)
                     TextField("Custom DNS (stored only)", text: $store.settings.customDNS)
                     Text("iOS URLSession cannot override DNS per app, so a custom DNS value is stored for reference only and does not change resolution.").font(.caption).foregroundStyle(.secondary)
                 }
