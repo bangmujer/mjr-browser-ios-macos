@@ -11107,13 +11107,6 @@ struct StartPageView: View {
                             }
                             .buttonStyle(.plain)
                         }
-                        Button { pasteLink() } label: {
-                            Label("Paste Link", systemImage: "doc.on.clipboard")
-                                .font(.subheadline)
-                                .padding(.horizontal, 10).padding(.vertical, 6)
-                                .background(Color.mjrSurfaceMuted, in: Capsule())
-                        }
-                        .buttonStyle(.plain)
                         Button { showingQRScanner = true } label: {
                             Image(systemName: "qrcode.viewfinder").foregroundStyle(.primary)
                         }
@@ -11127,9 +11120,13 @@ struct StartPageView: View {
                 .shadow(color: .black.opacity(0.08), radius: 8, y: 2)
                 .padding(.horizontal, 20)
 
-                ForEach(store.browserSettings.startPageSections) { section in
-                    if section.visible {
-                        startPageSectionView(section)
+                if searchFocused, !startSuggestions.isEmpty {
+                    startSuggestionList
+                } else {
+                    ForEach(store.browserSettings.startPageSections) { section in
+                        if section.visible {
+                            startPageSectionView(section)
+                        }
                     }
                 }
                 Button("Edit") { showingCustomizeStartPage = true }
@@ -11155,16 +11152,118 @@ struct StartPageView: View {
         .sheet(isPresented: $showingCustomizeStartPage) { CustomizeStartPageView() }
     }
 
+    /// Saran kolom cari halaman awal (v1.3.4, permintaan user):
+    /// host yang diketik langsung, nama host yang pernah dikunjungi
+    /// ("github" -> github.com), bookmark, lalu riwayat terbaru —
+    /// pola yang sama dengan saran pil alamat. Tab samaran tidak
+    /// membaca riwayat.
+    private struct StartSuggestion: Identifiable {
+        var id: String { urlString }
+        var title: String
+        var urlString: String
+        var isBookmark: Bool
+    }
+
+    private var startSuggestions: [StartSuggestion] {
+        let q = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard q.count >= 2 else { return [] }
+        let needle = q.lowercased()
+        let incognito = session.selectedTab?.isIncognito == true
+        var out: [StartSuggestion] = []
+        var seen = Set<String>()
+        func append(_ title: String, _ url: String, bookmark: Bool) {
+            guard !seen.contains(url) else { return }
+            seen.insert(url)
+            out.append(StartSuggestion(title: title, urlString: url, isBookmark: bookmark))
+        }
+        if !q.contains(" ") {
+            if q.contains(".") {
+                let normalized = (needle.hasPrefix("http://") || needle.hasPrefix("https://")) ? q : "https://" + q
+                if let url = URL(string: normalized), url.host != nil {
+                    append(q, normalized, bookmark: false)
+                }
+            } else {
+                var candidates = store.browserSettings.bookmarks.map { ($0.title, $0.urlString) }
+                if !incognito { candidates += store.browserHistory.map { ($0.title, $0.urlString) } }
+                for (title, url) in candidates {
+                    guard let host = URL(string: url)?.host?.lowercased() else { continue }
+                    let bare = host.hasPrefix("www.") ? String(host.dropFirst(4)) : host
+                    let label = bare.split(separator: ".").first.map(String.init) ?? ""
+                    if label == needle || label.hasPrefix(needle) {
+                        append(title.isEmpty ? host : title, url, bookmark: false)
+                    }
+                    if out.count >= 8 { break }
+                }
+            }
+        }
+        for mark in store.browserSettings.bookmarks {
+            if mark.title.lowercased().contains(needle) || mark.urlString.lowercased().contains(needle) {
+                append(mark.title, mark.urlString, bookmark: true)
+            }
+            if out.count >= 8 { break }
+        }
+        if !incognito {
+            for entry in store.browserHistory.reversed() {
+                if entry.title.lowercased().contains(needle) || entry.urlString.lowercased().contains(needle) {
+                    let title = entry.title.isEmpty ? (URL(string: entry.urlString)?.host ?? entry.urlString) : entry.title
+                    append(title, entry.urlString, bookmark: false)
+                }
+                if out.count >= 8 { break }
+            }
+        }
+        return out
+    }
+
+    private var startSuggestionList: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Button { submitSearch() } label: {
+                HStack(spacing: 10) {
+                    Image(systemName: "magnifyingglass")
+                        .font(.subheadline).foregroundStyle(.secondary)
+                        .frame(width: 22)
+                    Text("Cari \"\(query.trimmingCharacters(in: .whitespaces))\" di \(store.browserSettings.searchEngine)")
+                        .font(.subheadline).lineLimit(1)
+                    Spacer()
+                }
+                .padding(.horizontal, 14).padding(.vertical, 11)
+            }
+            .buttonStyle(.plain)
+            Divider().padding(.leading, 46)
+            ForEach(Array(startSuggestions.enumerated()), id: \.element.id) { index, suggestion in
+                Button {
+                    searchFocused = false
+                    if let url = URL(string: suggestion.urlString) {
+                        session.navigateSelected(to: url)
+                    }
+                } label: {
+                    HStack(spacing: 10) {
+                        FaviconView(host: URL(string: suggestion.urlString)?.host ?? "", size: 22)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(suggestion.title).font(.subheadline).lineLimit(1)
+                            Text(suggestion.urlString).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                        }
+                        Spacer()
+                        Image(systemName: suggestion.isBookmark ? "bookmark.fill" : "clock")
+                            .font(.caption).foregroundStyle(.secondary)
+                    }
+                    .padding(.horizontal, 14).padding(.vertical, 9)
+                }
+                .buttonStyle(.plain)
+                if index < startSuggestions.count - 1 {
+                    Divider().padding(.leading, 46)
+                }
+            }
+        }
+        .background(Color.mjrSurface, in: RoundedRectangle(cornerRadius: 16))
+        .overlay(RoundedRectangle(cornerRadius: 16).stroke(Color.mjrBorder, lineWidth: 1))
+        .shadow(color: .black.opacity(0.08), radius: 8, y: 2)
+        .padding(.horizontal, 20)
+    }
+
     private func submitSearch() {
         guard let url = resolveAddressInput(query, engine: store.browserSettings.searchEngine) else { return }
         searchFocused = false
         session.navigateSelected(to: url)
-    }
-
-    private func pasteLink() {
-        guard let text = UIPasteboard.general.string?.trimmingCharacters(in: .whitespacesAndNewlines),
-              !text.isEmpty else { return }
-        handlePastedOrScannedText(text)
     }
 
     /// A pasted or scanned link opens straight in the tab (the

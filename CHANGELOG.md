@@ -1,3 +1,7 @@
+## [1.3.4] - 2026-12-13
+
+- Kolom "Cari dengan Google…" di halaman awal kini menampilkan saran saat mengetik (permintaan user): baris cari di mesin pencari, host yang diketik langsung, nama host yang pernah dikunjungi, bookmark, dan riwayat terbaru — pola yang sama dengan saran pil alamat; seksi halaman awal disembunyikan selama saran tampil, dan tab samaran tidak membaca riwayat. Tombol "Paste Link" di kolom itu dihapus (permintaan user). Isi 1.3.3 ikut terbawa. BELUM terbukti di perangkat.
+
 ## [1.3.3] - 2026-12-13
 
 - Kartu Debrid di tab Perkakas kini selebar penuh seperti Remote Control (permintaan user) — sebelumnya setengah lebar dan judulnya terpotong jadi "De…" karena badge jumlah key. Isi 1.3.2 ikut terbawa. BELUM terbukti di perangkat.
