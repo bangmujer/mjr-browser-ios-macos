@@ -63,6 +63,7 @@ A WKWebView browser with a Safari-style floating glass navbar (back / address pi
 ### AdBlock (stable)
 
 - Ghostery filter lists (EasyList + EasyPrivacy) converted to Apple's content-blocker format, plus custom URL filters and an allowlist, with a per-site shield in the address pill. The shield opens a site popup (title, URL, reload, share) with View cookies, Site configuration, and reader mode.
+- Privacy Report detail in Activity Rings style: three concentric rings (trackers & ads blocked, sites with blocks, sites visited) with a 7-day / 30-day / all-time period picker, spring-animated rings and numbers, per-period tracker/site lists with favicons and proportional bars, in light and dark mode. Counts are detected from failed page loads matching the tracker host lists — WebKit does not report blocking — and stay on device.
 - A built-in userscript hides sponsored posts in the web feeds of Facebook, Instagram, Threads, X, TikTok, YouTube (feed cards only — not in-player ads), and Reddit. It only hides page elements; no domains are blocked. Label wording changes, so hiding is best-effort.
 
 ### Extensions (userscripts stable, built-ins beta)

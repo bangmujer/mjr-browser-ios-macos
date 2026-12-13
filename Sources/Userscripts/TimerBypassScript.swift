@@ -181,12 +181,17 @@ extension BrowserSession {
               if (window.__mjrTimerFrozen) return 0;
               var args = Array.prototype.slice.call(arguments, 2);
               var d = Number(delay) || 0;
-              if (IS_SFILE) {
+              if (IS_SFILE && isArmed()) {
                 // v1.3.14: lumpuhkan timer sfile seperti script Ruslim,
                 // tapi tetap asinkron lewat timer native (callback
                 // sinkron bikin retry setTimeout jadi rekursi) dan
                 // interval dipangkas ke 25 ms, bukan dimatikan, supaya
                 // countdown berbasis counter tetap berdetak sampai habis.
+                // v1.3.15: HANYA selama episode ter-arm (tap tombol
+                // unduh / countdown terdeteksi scan). Dilumpuhkan sejak
+                // halaman dimuat bikin halaman unduhan sfile spinner /
+                // putih lama (laporan Ruslim 2026-12-14) — timer halaman
+                // di luar episode countdown harus jalan native.
                 d = isInterval ? Math.min(d, 25) : 0;
               }
               else if (!isArmed()) { /* native */ }
@@ -501,10 +506,11 @@ extension BrowserSession {
               if (episodeDone) tryClickGetLink(now);
             } catch (e) {}
           }
-          // v1.3.14: di sfile.co episode langsung di-arm sejak script
-          // jalan (jam virtual ikut balapan untuk countdown berbasis
-          // deadline), tanpa menunggu tap/scan pertama.
-          if (IS_SFILE) armEpisode(null);
+          // v1.3.15: episode sfile TIDAK lagi di-arm sejak halaman
+          // dimuat (v1.3.14 melakukannya dan halaman unduhan jadi
+          // spinner/putih lama). Arming lewat jalur yang sudah ada:
+          // tap tombol "Unduh File" (DOWNLOAD_RE memuat "unduh") atau
+          // scan mendeteksi tombol terkunci/countdown "Tunggu".
           nativeSetInterval(scan, 500);
           nativeSetInterval(pollGetLink, 900);
           var observer = new MutationObserver(function () {
