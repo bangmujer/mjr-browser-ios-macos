@@ -1,3 +1,7 @@
+## [1.3.11] - 2026-12-13
+
+- Warna zona clearance menyatu dengan setiap web (permintaan user): warna latar halaman (body, lalu html, lalu meta theme-color) diambil tiap halaman selesai dimuat, dan zona di belakang pil dicat warna itu — tidak ada lagi garis pembatas padding. Material toolbar sistem hanya cadangan sebelum warna halaman diketahui. Isi 1.3.10 ikut terbawa. BELUM terbukti di perangkat.
+
 ## [1.3.10] - 2026-12-13
 
 - Seksi Penyimpanan/Hapus Cache lama di Pengaturan → Download dihapus (permintaan user — sudah ada yang baru di Pengaturan → Browser → Cache). Kemampuan lamanya tidak hilang: Hapus Cache baru kini juga membersihkan sisa file sementara (.part dan potongan segmen) unduhan yang sudah selesai atau dihapus, sementara unduhan antre/jeda/gagal tetap dipertahankan agar bisa dilanjutkan. Isi 1.3.9 ikut terbawa. BELUM terbukti di perangkat.

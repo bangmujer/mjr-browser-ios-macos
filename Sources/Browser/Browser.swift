@@ -1343,6 +1343,10 @@ final class BrowserSession: ObservableObject {
     @Published var blockedStatus: String = "AdBlock: compiling…"
     @Published var groups: [BrowserTabGroup] = []
     @Published var thumbnails: [UUID: UIImage] = [:]
+    /// Warna latar halaman per tab (v1.3.11): zona clearance di
+    /// belakang pil dicat warna ini supaya menyatu dengan web,
+    /// tanpa garis pembatas padding.
+    @Published var pageBackgroundColors: [UUID: Color] = [:]
     @Published var overviewMode: OverviewMode = .tabs
     var webViews: [UUID: WKWebView] = [:]
     // Pending navigations already handed to a WKWebView: updateUIView must
@@ -2091,6 +2095,46 @@ final class BrowserSession: ObservableObject {
     }
 
     // MARK: Thumbnails & page text
+
+    /// Ambil warna latar halaman (body, lalu html, lalu
+    /// meta theme-color) untuk mengecat zona clearance.
+    func samplePageBackground(for id: UUID) {
+        guard let webView = webViews[id] else { return }
+        let script = """
+        (function () {
+          function bg(el) {
+            if (!el) return '';
+            var c = getComputedStyle(el).backgroundColor || '';
+            return (c && c !== 'transparent' && !/rgba\\(0, 0, 0, 0\\)/.test(c)) ? c : '';
+          }
+          var meta = document.querySelector('meta[name="theme-color"]');
+          return bg(document.body) || bg(document.documentElement) ||
+                 (meta ? (meta.getAttribute('content') || '') : '');
+        })()
+        """
+        webView.evaluateJavaScript(script) { [weak self] result, _ in
+            guard let self, let text = result as? String,
+                  let color = BrowserSession.parseCSSColor(text) else { return }
+            Task { @MainActor in self.pageBackgroundColors[id] = color }
+        }
+    }
+
+    static func parseCSSColor(_ text: String) -> Color? {
+        let t = text.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        if t.hasPrefix("#") {
+            var hex = String(t.dropFirst())
+            if hex.count == 3 { hex = hex.map { "\($0)\($0)" }.joined() }
+            guard hex.count == 6, let value = UInt64(hex, radix: 16) else { return nil }
+            return Color(red: Double((value >> 16) & 0xff) / 255,
+                         green: Double((value >> 8) & 0xff) / 255,
+                         blue: Double(value & 0xff) / 255)
+        }
+        let numbers = t.components(separatedBy: CharacterSet(charactersIn: "0123456789.").inverted)
+            .filter { !$0.isEmpty }.compactMap { Double($0) }
+        guard numbers.count >= 3 else { return nil }
+        if numbers.count >= 4, numbers[3] <= 0.05 { return nil }
+        return Color(red: numbers[0] / 255, green: numbers[1] / 255, blue: numbers[2] / 255)
+    }
 
     func captureThumbnail(for id: UUID) {
         guard let webView = webViews[id] else { return }
@@ -7188,6 +7232,7 @@ struct BrowserWebView: UIViewRepresentable {
             session.installBottomBarLift(to: webView)
             session.pushDevToolsCollect(to: webView)
             session.scheduleMediaScan()
+            session.samplePageBackground(for: tabID)
             if session.selectedID == tabID { session.captureThumbnail(for: tabID) }
         }
 
@@ -8868,12 +8913,13 @@ struct BrowserView: View {
             addressFocused = false
             findFocused = false
         })
-        // v1.2.59: latar zona ruang tetap — material toolbar sistem
-        // seperti Safari (bukan putih polos, bukan transparan kosong):
-        // zona ini selalu punya latar toolbar, pil melayang di atasnya.
-        // Tinggi sama dengan reservasi, konstan, tanpa hit-testing.
+        // Latar zona clearance (v1.3.11, permintaan user): dicat
+        // warna latar halaman yang sedang dibuka supaya menyatu
+        // dengan web tanpa garis pembatas padding; material toolbar
+        // sistem hanya cadangan sebelum warna halaman diketahui
+        // (mis. halaman awal). Tinggi sama dengan reservasi.
         Rectangle()
-            .fill(.bar)
+            .fill(session.pageBackgroundColors[session.selectedID].map { AnyShapeStyle($0) } ?? AnyShapeStyle(.bar))
             .frame(height: reservedBottomSpace)
             .allowsHitTesting(false)
         // Dim the page behind the load-error sheet (Opsi D):
