@@ -1,3 +1,7 @@
+## [1.2.99] - 2026-12-13
+
+- Menu titik-tiga di overview tab kini seperti Chrome (permintaan user): Grup Tab Baru, Pilih Tab (mode pilih banyak — ketuk kartu untuk menandai, bar bawah Batal/jumlah dipilih/Grup/Tutup; Grup membuat grup dari tab terpilih, Tutup menutup semua yang terpilih), Tutup Semua Tab dan Grup (grup ikut dihapus), Tutup Tab Lain (semua kecuali tab aktif, sesuai mode biasa/samaran), dan Hapus Data Penjelajahan (sheet yang sama dengan di Tools). Isi 1.2.98 ikut terbawa. BELUM terbukti di perangkat.
+
 ## [1.2.98] - 2026-12-13
 
 - Thumbnail tab kini disimpan ke disk (Application Support/TabThumbnails, JPEG maks lebar 400) dan dimuat lagi saat app dibuka, jadi kartu tab tetap menampilkan isi halaman setelah app ditutup/reload seperti Chrome — sebelumnya hanya di memori dan tab hasil restore tampil kosong. Capture diperbarui saat halaman selesai dimuat, saat pindah tab, saat overview dibuka, dan saat app ke background. Tab privat tidak pernah disimpan; berkas tab yang ditutup dihapus dan berkas yatim dibersihkan saat start. Banner + halaman "Tab tidak aktif" (21 hari, tutup semua) sudah ada sebelumnya dan kini kartunya ikut ber-thumbnail setelah restart. Isi 1.2.97 ikut terbawa. BELUM terbukti di perangkat.

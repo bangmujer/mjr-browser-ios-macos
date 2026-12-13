@@ -11879,6 +11879,11 @@ struct TabOverviewView: View {
     @State private var newGroupColor: Int = BrowserTabGroup.presetColors[0]
     @State private var dropTargetID: UUID?
     @FocusState private var filterFocused: Bool
+    // v1.2.99: menu titik-tiga gaya Chrome — mode Pilih Tab dan
+    // sheet Hapus Data Penjelajahan.
+    @State private var isSelecting = false
+    @State private var selectedTabIDs: Set<UUID> = []
+    @State private var showingClearData = false
 
     private func matches(_ tab: BrowserTabState) -> Bool {
         guard !filterText.isEmpty else { return true }
@@ -11934,8 +11939,13 @@ struct TabOverviewView: View {
                 }
             }
             .sheet(isPresented: $showingNewGroup) { newGroupSheet }
+            .sheet(isPresented: $showingClearData) { ClearDataView() }
         }
         .onAppear { session.captureAllThumbnails() }
+        .onChange(of: session.overviewMode) { _ in
+            isSelecting = false
+            selectedTabIDs = []
+        }
     }
 
     private var segmentedPill: some View {
@@ -11985,12 +11995,27 @@ struct TabOverviewView: View {
             .padding(.horizontal, 12).padding(.vertical, 9)
             .mjrGlassCapsule()
             Menu {
-                Button { showingNewGroup = true } label: { Label("Buat grup baru", systemImage: "folder.badge.plus") }
+                Button { showingNewGroup = true } label: { Label("Grup Tab Baru", systemImage: "plus.square.on.square") }
+                Button {
+                    isSelecting = true
+                    selectedTabIDs = []
+                } label: { Label("Pilih Tab", systemImage: "checkmark.circle") }
                 Button(role: .destructive) {
                     let ids = session.tabs.map(\.id)
                     for id in ids { session.closeTab(id) }
+                    session.groups = []
+                    session.saveTabs()
                     dismiss()
-                } label: { Label("Tutup semua tab", systemImage: "xmark") }
+                } label: { Label("Tutup Semua Tab dan Grup", systemImage: "xmark") }
+                Divider()
+                Button(role: .destructive) {
+                    let pool = session.overviewMode == .privateTabs ? session.privateTabs : session.normalTabs
+                    for tab in pool where tab.id != session.selectedID {
+                        session.closeTab(tab.id)
+                    }
+                } label: { Label("Tutup Tab Lain", systemImage: "xmark") }
+                Divider()
+                Button(role: .destructive) { showingClearData = true } label: { Label("Hapus Data Penjelajahan", systemImage: "trash") }
             } label: {
                 Image(systemName: "ellipsis")
                     .font(.body.weight(.semibold))
@@ -12061,9 +12086,15 @@ struct TabOverviewView: View {
             ForEach(gridItems(for: tabs)) { item in
                 switch item {
                 case .tab(let tab):
-                    TabCardView(session: session, tab: tab, highlighted: dropTargetID == tab.id) {
-                        session.select(tab.id)
-                        dismiss()
+                    TabCardView(session: session, tab: tab, highlighted: dropTargetID == tab.id,
+                                selecting: isSelecting, isSelected: selectedTabIDs.contains(tab.id)) {
+                        if isSelecting {
+                            if selectedTabIDs.contains(tab.id) { selectedTabIDs.remove(tab.id) }
+                            else { selectedTabIDs.insert(tab.id) }
+                        } else {
+                            session.select(tab.id)
+                            dismiss()
+                        }
                     }
                     .onDrag { NSItemProvider(object: tab.id.uuidString as NSString) }
                     .onDrop(of: [UTType.text], delegate: TabDropDelegate(targetID: tab.id, dropTargetID: $dropTargetID) { draggedID in
@@ -12074,6 +12105,7 @@ struct TabOverviewView: View {
                         GroupFolderCardView(session: session, group: group, highlighted: dropTargetID == group.id)
                     }
                     .buttonStyle(.plain)
+                    .disabled(isSelecting)
                     .onDrop(of: [UTType.text], delegate: TabDropDelegate(targetID: group.id, dropTargetID: $dropTargetID) { draggedID in
                         session.setTabGroup(draggedID, groupID: group.id)
                     })
@@ -12133,7 +12165,8 @@ struct TabOverviewView: View {
     }
 
     private var bottomBar: some View {
-        HStack {
+        if isSelecting { return AnyView(selectionBar) }
+        return AnyView(HStack {
             overviewBottomButton(icon: "sparkles", label: "Minta AI") { onAskAI() }
             Spacer()
             overviewBottomButton(icon: "plus.circle", label: "Tab Baru") {
@@ -12143,6 +12176,32 @@ struct TabOverviewView: View {
             Spacer()
             overviewBottomButton(icon: "square.grid.2x2", label: "Semua Tab", badge: "\(session.tabs.count)") {
                 session.overviewMode = .tabs
+            }
+        }
+        .padding(.horizontal, 24).padding(.vertical, 12)
+        .mjrGlassCapsule()
+        .shadow(color: .black.opacity(0.2), radius: 12, y: 4)
+        .padding(.horizontal, 16).padding(.bottom, 12)
+        )
+    }
+
+    private var selectionBar: some View {
+        HStack {
+            overviewBottomButton(icon: "xmark.circle", label: "Batal") {
+                isSelecting = false
+                selectedTabIDs = []
+            }
+            Spacer()
+            Text("\(selectedTabIDs.count) dipilih").font(.subheadline.weight(.semibold))
+            Spacer()
+            overviewBottomButton(icon: "folder.badge.plus", label: "Grup") {
+                showingNewGroup = true
+            }
+            Spacer()
+            overviewBottomButton(icon: "trash", label: "Tutup") {
+                for id in selectedTabIDs { session.closeTab(id) }
+                isSelecting = false
+                selectedTabIDs = []
             }
         }
         .padding(.horizontal, 24).padding(.vertical, 12)
@@ -12198,8 +12257,13 @@ struct TabOverviewView: View {
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Buat") {
                         guard !newGroupName.trimmingCharacters(in: .whitespaces).isEmpty else { return }
-                        _ = session.createGroup(name: newGroupName, colorHex: newGroupColor)
+                        _ = session.createGroup(name: newGroupName, colorHex: newGroupColor,
+                                                tabIDs: isSelecting ? Array(selectedTabIDs) : [])
                         showingNewGroup = false
+                        if isSelecting {
+                            isSelecting = false
+                            selectedTabIDs = []
+                        }
                     }
                 }
             }
@@ -12213,6 +12277,8 @@ struct TabCardView: View {
     @ObservedObject var session: BrowserSession
     var tab: BrowserTabState
     var highlighted: Bool = false
+    var selecting: Bool = false
+    var isSelected: Bool = false
     var onSelect: () -> Void
 
     var body: some View {
@@ -12239,17 +12305,25 @@ struct TabCardView: View {
                     .frame(maxWidth: .infinity)
                     .clipped()
                     .clipShape(RoundedRectangle(cornerRadius: 10))
-                    Button {
-                        let wasLast = session.tabs.count <= 1
-                        session.closeTab(tab.id)
-                        if wasLast { onSelect() }
-                    } label: {
-                        Image(systemName: "xmark")
-                            .font(.caption2.weight(.bold))
-                            .frame(width: 24, height: 24)
-                            .mjrGlassDisc()
+                    if selecting {
+                        Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
+                            .font(.title3)
+                            .foregroundStyle(isSelected ? Color.accentColor : Color.secondary)
+                            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                            .padding(6)
+                    } else {
+                        Button {
+                            let wasLast = session.tabs.count <= 1
+                            session.closeTab(tab.id)
+                            if wasLast { onSelect() }
+                        } label: {
+                            Image(systemName: "xmark")
+                                .font(.caption2.weight(.bold))
+                                .frame(width: 24, height: 24)
+                                .mjrGlassDisc()
+                        }
+                        .padding(6)
                     }
-                    .padding(6)
                 }
                 HStack(spacing: 6) {
                     FaviconView(host: tab.host, size: 18, isPrivate: tab.isIncognito)
@@ -12266,7 +12340,7 @@ struct TabCardView: View {
             }
             .padding(10)
             .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 14))
-            .overlay(RoundedRectangle(cornerRadius: 14).stroke(Color.accentColor, lineWidth: highlighted ? 2.5 : 0))
+            .overlay(RoundedRectangle(cornerRadius: 14).stroke(Color.accentColor, lineWidth: (highlighted || isSelected) ? 2.5 : 0))
         }
         .buttonStyle(.plain)
         .contentShape(Rectangle())
