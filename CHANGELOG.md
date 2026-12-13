@@ -1,3 +1,7 @@
+## [1.3.17] - 2026-12-14
+
+- Khusus YouTube: panel Mix/playlist fullscreen diturunkan sampai dasar layar (margin-bottom bawaan YouTube 57px untuk pivot bar-nya dihapus) supaya area kosongnya menyatu dengan zona clearance di belakang pil, dan render daftar virtualnya dipicu sekali per tinggi panel (event scroll+resize + geser 1px) supaya baris berikutnya langsung terisi tanpa harus scroll manual dulu. Situs lain tidak disentuh.
+
 ## [1.3.16] - 2026-12-14
 
 - Sheet menu diturunkan sedikit supaya tidak terlalu panjang: tinggi 380 menjadi 330 pt (mode Atur Menu 470 menjadi 420 pt), halaman paling penuh hanya 3 baris grid sehingga ruang kosong di bawahnya hilang. Isi v1.3.15 (Laporan Privasi Activity Rings + jalur cepat sfile.co episode-scoped) ikut terbawa; run CI v1.3.15 dibatalkan atas keputusan Ruslim sebelum Catalyst/Native selesai, jadi verifikasi hijau dan uji perangkat berlaku untuk v1.3.16 ini.
