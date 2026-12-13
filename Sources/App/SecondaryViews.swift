@@ -159,6 +159,20 @@ enum SettingsFocus: Hashable {
     }
 }
 
+/// Baris fitur halaman Tentang: simbol SF + judul + detail singkat.
+private func aboutFeatureRow(_ symbol: String, _ title: String, _ detail: String) -> some View {
+    HStack(alignment: .top, spacing: 12) {
+        Image(systemName: symbol)
+            .foregroundStyle(Color.accentColor)
+            .frame(width: 24)
+        VStack(alignment: .leading, spacing: 2) {
+            Text(title).font(.subheadline.weight(.medium))
+            Text(detail).font(.caption).foregroundStyle(.secondary)
+        }
+    }
+    .padding(.vertical, 2)
+}
+
 struct SettingsView: View {
     @EnvironmentObject var store: DownloadStore
     @Environment(\.dismiss) var dismiss
@@ -419,16 +433,72 @@ struct SettingsView: View {
                 }
             }
             if focus == .about {
-                Section("Tentang MJR Browser") {
-                    Text("MJR Browser adalah peramban sekaligus manajer unduhan untuk iPhone, iPad, dan Mac — satu aplikasi untuk menjelajah web dan mengunduh file dengan cepat.")
-                    Text("Peramban: tab dan grup tab, mode samaran, bookmark dan daftar bacaan, AdBlock dengan daftar Ghostery, ekstensi dan userscript (buat, ubah, hapus, impor), DevTools (konsol, elemen, jaringan, penyimpanan), terjemahan halaman, mode baca dan mode malam, kata sandi tersimpan di Keychain, proxy penjelajahan SOCKS5/HTTP, lewati timer unduhan, dan menu yang bisa diatur sendiri.")
-                        .font(.caption).foregroundStyle(.secondary)
-                    Text("Unduhan: mesin unduh tersegmentasi multi-koneksi dengan lanjutkan (resume), antrean dan penjadwalan, kategori, tangkap media dan video dari halaman, unduh YouTube/Terabox/MEGA, torrent, debrid dengan key sendiri, pemutar musik dan video bawaan, berbagi file lewat WiFi, dan kontrol jarak jauh dari jaringan lokal.")
-                        .font(.caption).foregroundStyle(.secondary)
-                    Text("Lainnya: asisten AI bawaan (Minta AI) dengan banyak penyedia model, API Tester, pembaca meter tujuh segmen untuk inspeksi, dan statistik pemblokiran pelacak yang benar-benar terukur.")
-                        .font(.caption).foregroundStyle(.secondary)
-                    Link("Repositori MJR Browser", destination: URL(string: "https://github.com/bangmujer/mjr-browser-ios-macos")!)
-                    Link("Lisensi: GPL-3.0", destination: URL(string: "https://www.gnu.org/licenses/gpl-3.0.html")!)
+                // Tentang (v1.3.9, prinsip user): sederhana di
+                // permukaan — nama, versi, deskripsi 2 kalimat —
+                // detail fitur dibuka lewat progressive disclosure,
+                // komponen dan simbol native, hierarki jelas, gaya
+                // sama dengan halaman Pengaturan lain. Kemampuan
+                // aplikasi tidak dikurangi, hanya penyajiannya.
+                Section {
+                    VStack(spacing: 6) {
+                        Image(systemName: "globe")
+                            .font(.system(size: 44))
+                            .foregroundStyle(Color.accentColor)
+                        Text("MJR Browser")
+                            .font(.title2.weight(.semibold))
+                        Text("Versi \(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "-")")
+                            .font(.subheadline)
+                            .foregroundStyle(.secondary)
+                        Text("Peramban sekaligus manajer unduhan untuk iPhone, iPad, dan Mac. Jelajahi web, blokir iklan dan pelacak, lalu unduh file dengan cepat dalam satu aplikasi.")
+                            .font(.subheadline)
+                            .foregroundStyle(.secondary)
+                            .multilineTextAlignment(.center)
+                    }
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 8)
+                }
+                Section("Fitur") {
+                    DisclosureGroup {
+                        aboutFeatureRow("rectangle.on.rectangle", "Tab & grup tab", "Tab samaran, grup, tab tidak aktif, dan thumbnail yang tersimpan.")
+                        aboutFeatureRow("shield.lefthalf.filled", "AdBlock & privasi", "Daftar Ghostery, filter kustom, statistik pemblokiran yang terukur.")
+                        aboutFeatureRow("puzzlepiece.extension", "Ekstensi & userscript", "Buat, ubah, hapus, dan impor skrip pengguna.")
+                        aboutFeatureRow("chevron.left.forwardslash.chevron.right", "DevTools", "Konsol, elemen, jaringan, dan penyimpanan halaman.")
+                        aboutFeatureRow("character.bubble", "Terjemahan & mode baca", "Terjemahan halaman di perangkat, mode baca, mode malam.")
+                        aboutFeatureRow("key.fill", "Kata sandi", "Login tersimpan aman di Keychain dengan Face ID.")
+                        aboutFeatureRow("network", "Proxy penjelajahan", "SOCKS5 dan HTTP CONNECT, tanpa VPN.")
+                        aboutFeatureRow("timer", "Lewati timer", "Percepat hitung mundur unduhan di situs berkas.")
+                        aboutFeatureRow("slider.horizontal.3", "Menu yang bisa diatur", "Sembunyikan dan urutkan item menu sesuai kebutuhan.")
+                    } label: {
+                        Label("Peramban", systemImage: "safari")
+                    }
+                    DisclosureGroup {
+                        aboutFeatureRow("arrow.down.circle", "Unduh tersegmentasi", "Multi-koneksi dengan lanjutkan (resume) dan antrean.")
+                        aboutFeatureRow("calendar.badge.clock", "Penjadwalan & kategori", "Jendela unduh terjadwal dan pengelompokan file.")
+                        aboutFeatureRow("play.rectangle", "Tangkap media", "Temukan video dan gambar langsung dari halaman.")
+                        aboutFeatureRow("play.circle", "YouTube, Terabox, MEGA", "Unduh dari tautan layanan populer.")
+                        aboutFeatureRow("magnet", "Torrent", "Metadata dan unduhan peer.")
+                        aboutFeatureRow("key.horizontal", "Debrid", "Akses premium dengan key milik sendiri.")
+                        aboutFeatureRow("music.note", "Pemutar bawaan", "Putar musik dan video yang sudah diunduh.")
+                        aboutFeatureRow("wifi", "Berbagi & kontrol jarak jauh", "Bagikan file lewat WiFi, kontrol unduhan dari jaringan lokal.")
+                    } label: {
+                        Label("Unduhan", systemImage: "arrow.down.circle")
+                    }
+                    DisclosureGroup {
+                        aboutFeatureRow("sparkles", "Minta AI", "Asisten AI dengan banyak penyedia model.")
+                        aboutFeatureRow("bolt.horizontal.circle", "API Tester", "Kirim dan uji permintaan HTTP.")
+                        aboutFeatureRow("camera.viewfinder", "Pembaca meter", "Baca display tujuh segmen untuk inspeksi.")
+                        aboutFeatureRow("chart.bar", "Statistik privasi", "Pelacak dan iklan yang terdeteksi diblokir.")
+                    } label: {
+                        Label("Alat", systemImage: "wrench.and.screwdriver")
+                    }
+                }
+                Section("Pengembang") {
+                    Link(destination: URL(string: "https://github.com/bangmujer/mjr-browser-ios-macos")!) {
+                        Label("Repositori MJR Browser", systemImage: "chevron.left.forwardslash.chevron.right")
+                    }
+                    Link(destination: URL(string: "https://www.gnu.org/licenses/gpl-3.0.html")!) {
+                        Label("Lisensi GPL-3.0", systemImage: "doc.text")
+                    }
                 }
             }
             }

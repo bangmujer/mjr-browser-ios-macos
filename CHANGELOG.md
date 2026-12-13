@@ -1,3 +1,7 @@
+## [1.3.9] - 2026-12-13
+
+- Halaman Tentang didesain ulang mengikuti prinsip user: sederhana di permukaan (ikon, nama aplikasi, versi, deskripsi dua kalimat), detail fitur lewat progressive disclosure (tiga DisclosureGroup Peramban/Unduhan/Alat dengan baris SF Symbol + judul + detail singkat), seksi Pengembang (repositori dan lisensi), komponen dan tipografi native yang konsisten dengan halaman Pengaturan lain. Kemampuan aplikasi tidak dikurangi — hanya penyajiannya yang disederhanakan. Isi 1.3.8 ikut terbawa. BELUM terbukti di perangkat.
+
 ## [1.3.8] - 2026-12-13
 
 - Menu browser kembali paging horizontal yang digeser seperti sebelumnya (permintaan user), tetap berkelompok: satu halaman per seksi fungsi dengan judulnya, titik halaman terang di mode gelap dan terang, kolam Tersembunyi jadi halaman terakhir saat Atur Menu. Shadow di atas pil dihapus dan clearance kembali seperti v1.2.89 (permintaan user); tab bar situs tidak diubah sejak 1.2.88/1.2.89. Kotak panel YouTube diturunkan sampai dasar layar supaya area kosongnya menyatu dengan zona clearance di belakang pil. BELUM terbukti di perangkat.
