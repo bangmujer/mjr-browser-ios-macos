@@ -1,3 +1,7 @@
+## [1.2.95] - 2026-12-13
+
+- Shadow tepi atas zona pil kini native dan selalu tampil (permintaan user: muncul juga di tengah halaman, bukan hanya di ujung scroll): pita gradien 28pt, gelap 0.2 di tepi zona reservasi memudar ke atas masuk konten, tanpa hit-testing, di semua situs dan kedua keadaan pil. Shadow clearance JS v1.2.93/94 dihapus supaya tidak dobel (lift script kembali persis seperti 1.2.92, 1.929 baris). BELUM terbukti di perangkat.
+
 ## [1.2.94] - 2026-12-13
 
 - Shadow tepi atas clearance dipertebal: alpha gradien 0.1 → 0.2 (probe perangkat membuktikan gradien 1.2.93 terlukis persis seperti dirancang — pos calc(100% - 75px), size 100% 28px, padB 136px — hanya terlalu tipis untuk terlihat). Tinggi tetap 28px, mekanisme tidak berubah. BELUM terbukti di perangkat.
