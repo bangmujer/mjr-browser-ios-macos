@@ -3915,6 +3915,35 @@ final class BrowserSession: ObservableObject {
     if (!scroller.hasAttribute(PANEL_FS_PAD)) scroller.setAttribute(PANEL_FS_PAD, scroller.style.paddingBottom || '');
     var cur = parseFloat(scroller.style.paddingBottom) || 0;
     if (Math.abs(cur - pad) > 0.5) scroller.style.paddingBottom = pad + 'px';
+    // v1.3.17 (khusus YouTube, permintaan user): panel Mix/playlist
+    // fullscreen dirender virtual — hanya beberapa baris pertama yang
+    // ada di DOM, sisanya area putih kosong sampai clearance bawah,
+    // item berikutnya baru muncul setelah di-scroll manual. Picu
+    // render lanjutan sekali per tinggi panel: event scroll+resize
+    // dan geser scrollTop 1px lalu kembali, pola yang sama dengan
+    // nudge di extendPanelScroller. Panelnya sendiri diturunkan
+    // sampai dasar layar (margin-bottom bawaan YouTube 57px untuk
+    // pivot bar-nya dihapus) supaya area kosong menyatu dengan zona
+    // clearance di belakang pil.
+    if (isYouTubeHost()) {
+      try {
+        var panel = scroller.closest ? scroller.closest('ytm-engagement-panel') : null;
+        if (panel && panel.style.marginBottom !== '0px') panel.style.marginBottom = '0px';
+        var curH = scroller.clientHeight;
+        if (scroller.__mjrFsNudgedH !== curH) {
+          scroller.__mjrFsNudgedH = curH;
+          scroller.dispatchEvent(new Event('scroll'));
+          window.dispatchEvent(new Event('resize'));
+          var st0 = scroller.scrollTop;
+          var maxSt = scroller.scrollHeight - scroller.clientHeight;
+          if (maxSt > 0) {
+            var d = st0 < maxSt ? 1 : -1;
+            scroller.scrollTop = st0 + d;
+            requestAnimationFrame(function () { try { scroller.scrollTop = st0; } catch (eFsNudgeBack) {} });
+          }
+        }
+      } catch (eFsNudge) {}
+    }
   }
   function restoreFsPad(scroller) {
     if (!scroller.hasAttribute(PANEL_FS_PAD)) return;
