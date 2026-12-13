@@ -1,3 +1,7 @@
+## [1.2.89] - 2026-12-13
+
+- Tema inspeksi v2.7.3: tab bar bawah (Inspect / Records / Abnormal / Profile) dipadatkan dari 99px menjadi 66px dengan padding bawah 5px, supaya ikon menengah seperti bar pivot YouTube (diagnosis perangkat: bar 369x99, padB 33px ruang mati, tombol 52px menempel di atas; pil sudah menempati zona safe-area). Margin, radius, dan gaya kaca tidak berubah; posisi tetap diatur lift script. BELUM terbukti di perangkat.
+
 ## [1.2.88] - 2026-12-13
 
 - Tinggi navbar web yang diangkat: padding bawah safe-area pada bar yang diangkat kini dikompensasi sebesar inset terukur, supaya bar tidak membawa ruang kosong home indicator di dalam badannya (diagnosis perangkat: `ytm-pivot-bar-renderer` padB 33px = inset 33px, item 56px menempel di atas bar — bar 89px dengan 33px ruang mati di bawah ikon). Bar menyusut ke tinggi kontennya dan ikon menengah; padding desain di atas inset dipertahankan, dan nilai inline semula dikembalikan saat bar dilepas. Berlaku umum untuk semua situs. BELUM terbukti di perangkat.

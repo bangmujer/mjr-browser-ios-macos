@@ -1,6 +1,6 @@
 // InspectionThemeScript.swift
 //
-// Sumber JS di bawah ini PERSIS Tema-Inspeksi-Liquid-Glass-v2.7.2.js
+// Sumber JS di bawah ini PERSIS Tema-Inspeksi-Liquid-Glass-v2.7.3.js
 // (yang sudah lolos `node --check`), dibungkus raw string Swift #"""..."""#
 // supaya backslash regex JS tidak perlu di-escape ulang. Jangan edit JS
 // di sini langsung - edit berkas .js-nya, cek node, lalu regenerate
@@ -16,7 +16,7 @@ import Foundation
 
 extension BrowserExtension {
 
-    /// Tema Liquid Glass terang untuk web inspeksi (Opsi A, v2.7.2):
+    /// Tema Liquid Glass terang untuk web inspeksi (Opsi A, v2.7.3):
     /// kartu kaca, tombol Normal/Abnormal lebih besar, progres lebih
     /// jelas, header ringkas, daftar ruangan jadi kartu bertumpuk, bar
     /// progres minimalis, dan header fixed di luar form view. Hanya
@@ -27,10 +27,11 @@ extension BrowserExtension {
         // ==UserScript==
         // @name         Tema Inspeksi — Liquid Glass
         // @namespace    mdm-local
-        // @version      2.7.2
+        // @version      2.7.3
         // @description  Tema Liquid Glass terang untuk web inspeksi (Opsi A): kartu kaca, tombol Normal/Abnormal lebih besar, progres lebih jelas, header lebih ringkas, daftar ruangan ditata ulang jadi kartu bertumpuk, string Cina yang ditulis langsung oleh aplikasi dan data issue dwibahasa di Issue Ledger diterjemahkan saat bahasa Inggris aktif (bahasa diatur toggle bawaan aplikasi, tema tidak memaksa), bar progres minimalis di atas yang bisa diketuk untuk lompat ke item berikutnya yang belum diisi, dan header dibuat fixed di luar form view karena sticky WebKit lepas di batas scroll. Sejak v2.6, label segmen Open/Closed/Voided dan pesan kosongnya sengaja dibiarkan tidak diterjemahkan (diduga menghalangi konten ke-load). Hanya lokal di HP ini, tidak mengubah server atau data, bisa dimatikan dari sakelar userscript.
         // v2.7: judul ruangan panjang + chip instance-label + pil status tidak lagi meluber keluar kartu (lihat blok CSS v2.7).
         // v2.7.2: PEMAKSAAN BAHASA DIHAPUS TOTAL atas permintaan user (2026-12-13) — tema tidak pernah memanggil setLanguage dan tidak menulis preferensi bahasa; bahasa diatur toggle bawaan aplikasi. Tema hanya menerjemahkan string keras yang tidak masuk kamus, dan hanya saat aplikasi sendiri berbahasa Inggris (lang=en-US). CSS v2.7 tidak berubah.
+        // v2.7.3: tab bar dipadatkan — tinggi 99px (66 + inset safe-area) jadi 66px, padding bawah 33px jadi 5px (probe perangkat 2026-12-13: bar 369x99, padB 33px, tombol 52px menempel di atas; pil sudah menempati zona safe-area). Margin/radius/kaca tidak berubah.
         // @match        *://10.128.4.218/*
         // @match        *://100.76.131.107/*
         // @grant        none
@@ -42,8 +43,8 @@ extension BrowserExtension {
 
           var HOSTS = ['10.128.4.218', '100.76.131.107'];
           if (HOSTS.indexOf(location.hostname) < 0) return;
-          if (window.__mjrLiquidGlassV272) return;
-          window.__mjrLiquidGlassV272 = true;
+          if (window.__mjrLiquidGlassV273) return;
+          window.__mjrLiquidGlassV273 = true;
           /* Gantikan tema v1.2 kalau masih terpasang: hanya satu tema yang boleh aktif. */
           var oldStyle = document.getElementById('mdm-ios26-inspection-theme');
           if (oldStyle && oldStyle.parentNode) oldStyle.parentNode.removeChild(oldStyle);
@@ -251,9 +252,11 @@ extension BrowserExtension {
             '.nav-button:active{background:rgba(120,120,128,.14)}',
             '.mobile-i18n-toggle{border-radius:10px}',
             '',
-            '/* Tab bar: pil kaca mengambang. bottom sengaja TIDAK disentuh — posisi diatur script pengangkat MDM. */',
+            '/* Tab bar: pil kaca mengambang. bottom sengaja TIDAK disentuh — posisi diatur script pengangkat MDM. v2.7.3: tinggi dipadatkan (lihat catatan versi) — margin/radius/kaca tidak berubah. */',
             '.ios-tabbar{',
             '  margin:0 12px;',
+            '  height:66px !important;',
+            '  padding-bottom:5px !important;',
             '  border:.5px solid rgba(60,60,67,.12) !important;',
             '  border-radius:30px !important;',
             '  background:rgba(255,255,255,.80) !important;',
@@ -570,6 +573,7 @@ extension BrowserExtension {
             pinHeader();
           } catch (e) { /* abaikan: tema CSS tetap aktif */ }
         })();
+
         """#
     }
 }
