@@ -419,12 +419,16 @@ struct SettingsView: View {
                 }
             }
             if focus == .about {
-                Section("About & honest limits") {
-                    Text("MJR Browser — iOS port. Original: github.com/anefzaoui/misterdownloadmanager, GPL-3.0, Rust/egui desktop app for Windows/Mac/Linux. This SwiftUI reimplementation keeps the download engine ideas (segmentation, resume, categories, queues, scheduler window, debrid, video grabber, torrent metadata, remote control) within iOS sandbox limits.")
-                    Text("Not ported: the desktop browser native-messaging host (the in-app browser captures downloads itself instead), system tray, wake/shutdown, yt-dlp/ffmpeg video processing, 7z/RAR via 7-Zip, MCP server, CLI switches, DHT/uTP/UPnP torrenting and background seeding, screen-reader-perfect desktop menus. Built-in extensions are still in beta: on/off only. Userscripts fully work (create, edit, delete, import). Nothing here pretends the rest work.")
+                Section("Tentang MJR Browser") {
+                    Text("MJR Browser adalah peramban sekaligus manajer unduhan untuk iPhone, iPad, dan Mac — satu aplikasi untuk menjelajah web dan mengunduh file dengan cepat.")
+                    Text("Peramban: tab dan grup tab, mode samaran, bookmark dan daftar bacaan, AdBlock dengan daftar Ghostery, ekstensi dan userscript (buat, ubah, hapus, impor), DevTools (konsol, elemen, jaringan, penyimpanan), terjemahan halaman, mode baca dan mode malam, kata sandi tersimpan di Keychain, proxy penjelajahan SOCKS5/HTTP, lewati timer unduhan, dan menu yang bisa diatur sendiri.")
                         .font(.caption).foregroundStyle(.secondary)
-                    Link("Original repository", destination: URL(string: "https://github.com/anefzaoui/misterdownloadmanager")!)
-                    Link("License: GPL-3.0", destination: URL(string: "https://www.gnu.org/licenses/gpl-3.0.html")!)
+                    Text("Unduhan: mesin unduh tersegmentasi multi-koneksi dengan lanjutkan (resume), antrean dan penjadwalan, kategori, tangkap media dan video dari halaman, unduh YouTube/Terabox/MEGA, torrent, debrid dengan key sendiri, pemutar musik dan video bawaan, berbagi file lewat WiFi, dan kontrol jarak jauh dari jaringan lokal.")
+                        .font(.caption).foregroundStyle(.secondary)
+                    Text("Lainnya: asisten AI bawaan (Minta AI) dengan banyak penyedia model, API Tester, pembaca meter tujuh segmen untuk inspeksi, dan statistik pemblokiran pelacak yang benar-benar terukur.")
+                        .font(.caption).foregroundStyle(.secondary)
+                    Link("Repositori MJR Browser", destination: URL(string: "https://github.com/bangmujer/mjr-browser-ios-macos")!)
+                    Link("Lisensi: GPL-3.0", destination: URL(string: "https://www.gnu.org/licenses/gpl-3.0.html")!)
                 }
             }
             }
