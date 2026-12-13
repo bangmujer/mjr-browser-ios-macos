@@ -624,7 +624,14 @@ final class NativeUserScripts: ObservableObject {
                 var el = els[i];
                 var text = (el.innerText || el.value || el.getAttribute('aria-label') || '');
                 if (!DOWNLOAD_RE.test(text)) continue;
-                var gated = el.disabled || el.getAttribute('aria-disabled') === 'true' || el.classList.contains('disabled') || isHidden(el);
+                // v1.3.12: kunci gaya sfile — pointer-events:none +
+                // cursor-not-allowed, countdown ditulis di tombolnya
+                // sendiri. Tanpa ini episode tidak pernah ter-arm:
+                // ketukan tembus, teks countdown bukan widget timer.
+                var gated = el.disabled || el.getAttribute('aria-disabled') === 'true' || el.classList.contains('disabled') || el.classList.contains('cursor-not-allowed') || isHidden(el);
+                if (!gated) {
+                  try { gated = window.getComputedStyle(el).pointerEvents === 'none'; } catch (e) {}
+                }
                 if (!gated) continue;
                 var near = nearbyText(el);
                 if (!(COUNT_RE.test(text) || COUNT_RE.test(near) || WAIT_RE.test(near) || scopedCountdown)) continue;
