@@ -1,3 +1,7 @@
+## [1.3.7] - 2026-12-13
+
+- Perbaikan compile kedua: `selectedID` adalah UUID non-Optional, jadi binding `let tabID = self.selectedID` di dalam guard logProxyStatus (v1.2.97) tidak sah — dipindah jadi statement biasa. Itulah penyebab build IPA/DMG v1.3.6 gagal setelah kurung ekstra beres. Isi 1.3.6 ikut terbawa. BELUM terbukti di perangkat.
+
 ## [1.3.6] - 2026-12-13
 
 - Perbaikan compile: kurung kurawal penutup ekstra sisa pemisahan menuGroups/visibleMenuGroups (v1.3.2) dibuang — itulah penyebab build IPA dan DMG v1.3.5 gagal (static func jatuh di luar type + extraneous '}'). Isi 1.3.5 ikut terbawa. BELUM terbukti di perangkat.

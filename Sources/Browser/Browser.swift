@@ -2554,14 +2554,16 @@ final class BrowserSession: ObservableObject {
         let label = "\(type.uppercased() == "SOCKS" ? "SOCKS5" : "HTTP") \(host):\(port)"
         proxyProbeTask = Task { @MainActor [weak self] in
             try? await Task.sleep(nanoseconds: 800_000_000)
-            guard let self, !Task.isCancelled, let tabID = self.selectedID else { return }
+            guard let self, !Task.isCancelled else { return }
+            let tabID = self.selectedID
             if !enabled {
                 self.appendConsole(tabID: tabID, level: "info", text: "[proxy] Proxy dimatikan — koneksi langsung.", source: "mjr-proxy")
                 return
             }
             self.appendConsole(tabID: tabID, level: "info", text: "[proxy] Memeriksa koneksi lewat \(label)…", source: "mjr-proxy")
             BrowsingProxy.probe(enabled: enabled, type: type, host: host, port: port) { [weak self] outcome in
-                guard let self, let tabID = self.selectedID else { return }
+                guard let self else { return }
+                let tabID = self.selectedID
                 switch outcome {
                 case .disabled:
                     break
