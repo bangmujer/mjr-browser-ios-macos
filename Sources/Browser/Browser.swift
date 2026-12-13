@@ -2883,6 +2883,8 @@ final class BrowserSession: ObservableObject {
   var ORIG_MARGIN_TOP = 'data-mjr-orig-margin-top';
   var TOP_SHIFT = 'data-mjr-top-shift';
   var BODY_PAD_ATTR = 'data-mjr-orig-body-pad';
+  var clearanceShadowPage = null;
+  var clearanceShadowWritten = null;
   var SHEET_STRETCHED = 'data-mjr-sheet';
   var COVERED = 'data-mjr-covered';
   var lastScrollAt = 0;
@@ -4433,6 +4435,73 @@ final class BrowserSession: ObservableObject {
       var want = orig + eff;
       var cur = parseFloat(body.style.paddingBottom) || 0;
       if (Math.abs(cur - want) > 0.5) body.style.paddingBottom = want + 'px';
+      paintClearanceShadow(body, eff);
+    } catch (e) {}
+  }
+  // v1.2.93: shadow lembut di tepi atas zona clearance (pilihan
+  // user) - gradien gelap ke transparan setinggi maks 28px di awal
+  // zona, dicat sebagai lapisan background body paling atas.
+  // Background asli halaman dipertahankan sebagai lapisan di
+  // bawahnya: ditangkap dari computed style saat pertama mengecat,
+  // dan ditangkap ulang bila halaman menulis ulang background
+  // inline-nya. eff 0 (tanpa pil) -> background inline asli
+  // dikembalikan persis seperti semula.
+  function paintClearanceShadow(body, eff) {
+    try {
+      var style = body.style;
+      if (!(eff > 0)) {
+        if (clearanceShadowPage) {
+          style.backgroundImage = clearanceShadowPage.inlineImage;
+          style.backgroundSize = clearanceShadowPage.inlineSize;
+          style.backgroundPosition = clearanceShadowPage.inlinePosition;
+          style.backgroundRepeat = clearanceShadowPage.inlineRepeat;
+          style.backgroundAttachment = clearanceShadowPage.inlineAttachment;
+          style.backgroundOrigin = clearanceShadowPage.inlineOrigin;
+          style.backgroundClip = clearanceShadowPage.inlineClip;
+          clearanceShadowPage = null;
+          clearanceShadowWritten = null;
+        }
+        return;
+      }
+      if (!clearanceShadowPage || style.backgroundImage !== clearanceShadowWritten) {
+        var cs = window.getComputedStyle(body);
+        clearanceShadowPage = {
+          image: cs.backgroundImage,
+          size: cs.backgroundSize,
+          position: cs.backgroundPosition,
+          repeat: cs.backgroundRepeat,
+          attachment: cs.backgroundAttachment,
+          origin: cs.backgroundOrigin,
+          clip: cs.backgroundClip,
+          inlineImage: style.backgroundImage,
+          inlineSize: style.backgroundSize,
+          inlinePosition: style.backgroundPosition,
+          inlineRepeat: style.backgroundRepeat,
+          inlineAttachment: style.backgroundAttachment,
+          inlineOrigin: style.backgroundOrigin,
+          inlineClip: style.backgroundClip
+        };
+      }
+      var page = clearanceShadowPage;
+      var h = Math.min(28, eff);
+      var offset = Math.max(0, eff - h);
+      var gradient = 'linear-gradient(rgba(0, 0, 0, 0.1), rgba(0, 0, 0, 0))';
+      var hasPageImage = page.image && page.image !== 'none';
+      var image = hasPageImage ? gradient + ', ' + page.image : gradient;
+      var size = '100% ' + h + 'px' + (hasPageImage ? ', ' + page.size : '');
+      var position = '50% calc(100% - ' + offset + 'px)' + (hasPageImage ? ', ' + page.position : '');
+      var repeat = 'no-repeat' + (hasPageImage ? ', ' + page.repeat : '');
+      var attachment = 'scroll' + (hasPageImage ? ', ' + page.attachment : '');
+      var origin = 'padding-box' + (hasPageImage ? ', ' + page.origin : '');
+      var clip = 'padding-box' + (hasPageImage ? ', ' + page.clip : '');
+      if (style.backgroundImage !== image) style.backgroundImage = image;
+      if (style.backgroundSize !== size) style.backgroundSize = size;
+      if (style.backgroundPosition !== position) style.backgroundPosition = position;
+      if (style.backgroundRepeat !== repeat) style.backgroundRepeat = repeat;
+      if (style.backgroundAttachment !== attachment) style.backgroundAttachment = attachment;
+      if (style.backgroundOrigin !== origin) style.backgroundOrigin = origin;
+      if (style.backgroundClip !== clip) style.backgroundClip = clip;
+      clearanceShadowWritten = image;
     } catch (e) {}
   }
   // Bar yang posisi terangkatnya tertutup panel/lembar opak (mis.

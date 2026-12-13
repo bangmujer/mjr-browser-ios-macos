@@ -1,3 +1,8 @@
+## [1.2.93] - 2026-12-13
+
+- Shadow lembut di tepi atas zona clearance pil (pilihan user): gradien gelap ke transparan setinggi maks 28px di awal zona, dicat sebagai lapisan background body paling atas oleh lift script; background asli halaman dipertahankan di bawahnya dan dikembalikan persis saat tidak ada pil. Berlaku semua situs.
+- Pengaturan > Browser > Cache: tombol Hapus Cache baru (permintaan user) — menghapus cache situs (disk/memori/offline/fetch WebKit), cache jaringan, dan cache aplikasi termasuk logo paket; cookie, login, kata sandi, file unduhan, dan segmen unduhan aktif dipertahankan. Ukuran cache aplikasi ditampilkan dan hasil pembersihan dilaporkan. Isi 1.2.92 (clearance kembali seperti 1.2.89 + logo IPA/APK/EXE) ikut terbawa; 1.2.92 digantikan sebelum terinstall. BELUM terbukti di perangkat.
+
 ## [1.2.92] - 2026-12-13
 
 - Clearance pil dikembalikan persis seperti v1.2.89 atas koreksi user (penghapusan clearance di 1.2.90/1.2.91 dibatalkan; probe perangkat membuktikan strip putih yang tersisa di YouTube adalah bawaan halaman — background html putih + padding ytm-app 56px + safe-area 33px — bukan dari lift script).

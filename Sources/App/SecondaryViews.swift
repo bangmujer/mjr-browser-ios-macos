@@ -1,6 +1,7 @@
 import SwiftUI
 import QuickLook
 import UniformTypeIdentifiers
+import WebKit
 
 // MARK: - Settings
 
@@ -176,6 +177,9 @@ struct SettingsView: View {
     @State private var tokenCopied = false
     @State private var showingRegenerateConfirm = false
     @State private var showingFileSharing = false
+    @State private var siteCacheBytes: Int64 = 0
+    @State private var siteCacheMessage: String?
+    @State private var confirmClearSiteCache = false
     var body: some View {
         // In the tab bar the system (Lainnya overflow) navigation
         // already provides the bar — a second NavigationStack here
@@ -405,6 +409,14 @@ struct SettingsView: View {
                     Text("Hanya di tab Browser: saat halaman di-scroll ke bawah, tab bar meluncur turun dan menghilang seperti pil chrome yang menciut, lalu muncul lagi saat scroll ke atas atau sampai ke atas halaman. Di tab lain tab bar selalu tampil.").font(.caption).foregroundStyle(.secondary)
                     Text("Geser tepi: sapu dari tepi kiri/kanan halaman untuk back/forward di dalam satu tab. Tarik reload: tarik halaman ke bawah untuk memuat ulang. Hard reload: tekan lama tombol reload untuk memuat ulang tanpa cache. Geser pill: sapu kiri/kanan di pill alamat untuk pindah ke tab browser berikutnya/sebelumnya.").font(.caption).foregroundStyle(.secondary)
                 }
+                Section("Cache") {
+                    LabeledContent("Cache aplikasi", value: formatBytes(siteCacheBytes))
+                    Button("Hapus Cache", role: .destructive) { confirmClearSiteCache = true }
+                    if let siteCacheMessage {
+                        Text(siteCacheMessage).font(.caption).foregroundStyle(.secondary)
+                    }
+                    Text("Menghapus cache situs (disk dan memori WebKit), cache jaringan, dan cache aplikasi termasuk logo paket unduhan. Cookie, login, kata sandi tersimpan, dan file unduhan tidak dihapus. Segmen unduhan yang masih berjalan juga dipertahankan.").font(.caption).foregroundStyle(.secondary)
+                }
             }
             if focus == .about {
                 Section("About & honest limits") {
@@ -423,7 +435,7 @@ struct SettingsView: View {
                     ToolbarItem(placement: .confirmationAction) { Button("Done") { store.save(); dismiss() } }
                 }
             }
-            .onAppear { cacheBytes = store.downloadCacheSize(); remoteToken = MJRSecrets.ensureRemoteToken() }
+            .onAppear { cacheBytes = store.downloadCacheSize(); remoteToken = MJRSecrets.ensureRemoteToken(); refreshSiteCacheSize() }
             .onReceive(store.$settings.dropFirst()) { _ in store.save() }
             .onReceive(store.$browserSettings.dropFirst()) { _ in store.saveBrowserSettings() }
             .scrollContentBackground(.hidden)
@@ -432,6 +444,95 @@ struct SettingsView: View {
             // when the hub hid it in sheet mode.
             .toolbar(.visible, for: .navigationBar)
             .sheet(isPresented: $showingFileSharing) { FileSharingView().mjrSheetGlass().scrollContentBackground(.hidden) }
+            .confirmationDialog("Hapus cache?", isPresented: $confirmClearSiteCache, titleVisibility: .visible) {
+                Button("Hapus Cache", role: .destructive) { clearAppCache() }
+                Button("Batal", role: .cancel) {}
+            } message: {
+                Text("Cache situs dan aplikasi dihapus. Cookie, login, dan file unduhan tetap aman.")
+            }
+    }
+
+    // MARK: - Hapus cache aplikasi & situs (v1.2.93)
+
+    /// Folder cache yang tidak boleh disentuh manual: segmen
+    /// unduhan (mjr-segments) dan direktori milik sistem/WebKit
+    /// (cache situs dibersihkan lewat API WKWebsiteDataStore).
+    private static func isProtectedCacheItem(_ name: String) -> Bool {
+        name == "mjr-segments" || name == "WebKit" || name.hasPrefix("com.apple.")
+    }
+
+    private static func appCachesSize() -> Int64 {
+        guard let dir = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first,
+              let items = try? FileManager.default.contentsOfDirectory(at: dir, includingPropertiesForKeys: nil)
+        else { return 0 }
+        var total: Int64 = 0
+        for item in items where !isProtectedCacheItem(item.lastPathComponent) {
+            total += directorySize(item)
+        }
+        return total
+    }
+
+    private static func directorySize(_ url: URL) -> Int64 {
+        let fm = FileManager.default
+        var isDir: ObjCBool = false
+        guard fm.fileExists(atPath: url.path, isDirectory: &isDir) else { return 0 }
+        if !isDir.boolValue {
+            return (try? fm.attributesOfItem(atPath: url.path)[.size] as? NSNumber)?.int64Value ?? 0
+        }
+        var total: Int64 = 0
+        if let enumerator = fm.enumerator(at: url, includingPropertiesForKeys: [.fileSizeKey, .isDirectoryKey]) {
+            for case let file as URL in enumerator {
+                let values = try? file.resourceValues(forKeys: [.fileSizeKey, .isDirectoryKey])
+                if values?.isDirectory != true {
+                    total += Int64(values?.fileSize ?? 0)
+                }
+            }
+        }
+        return total
+    }
+
+    /// Menghapus isi folder Caches aplikasi kecuali yang dilindungi;
+    /// mengembalikan byte yang dibebaskan.
+    private static func clearAppCachesDirectory() -> Int64 {
+        guard let dir = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first,
+              let items = try? FileManager.default.contentsOfDirectory(at: dir, includingPropertiesForKeys: nil)
+        else { return 0 }
+        var freed: Int64 = 0
+        for item in items where !isProtectedCacheItem(item.lastPathComponent) {
+            freed += directorySize(item)
+            try? FileManager.default.removeItem(at: item)
+        }
+        return freed
+    }
+
+    private func refreshSiteCacheSize() {
+        Task.detached(priority: .utility) {
+            let size = SettingsView.appCachesSize()
+            await MainActor.run { siteCacheBytes = size }
+        }
+    }
+
+    private func clearAppCache() {
+        // Cache situs saja: cookie, local storage, dan IndexedDB
+        // (login) sengaja tidak disentuh.
+        let types: Set<String> = [
+            WKWebsiteDataTypeDiskCache,
+            WKWebsiteDataTypeMemoryCache,
+            WKWebsiteDataTypeOfflineWebApplicationCache,
+            WKWebsiteDataTypeFetchCache
+        ]
+        WKWebsiteDataStore.default().removeData(ofTypes: types, modifiedSince: .distantPast) {}
+        URLCache.shared.removeAllCachedResponses()
+        Task.detached(priority: .utility) {
+            let freed = SettingsView.clearAppCachesDirectory()
+            let size = SettingsView.appCachesSize()
+            await MainActor.run {
+                siteCacheBytes = size
+                siteCacheMessage = freed > 0
+                    ? "Cache dibersihkan, \(formatBytes(freed)) dari cache aplikasi dibebaskan. Cache situs juga dibersihkan; login tetap aman."
+                    : "Cache situs dibersihkan; login tetap aman."
+            }
+        }
     }
 
     // MARK: - Redesigned hub (focus == nil, v1.0.3)
