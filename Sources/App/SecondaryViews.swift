@@ -181,8 +181,6 @@ struct SettingsView: View {
     var showsDoneButton: Bool = true
     var focus: SettingsFocus? = nil
     @State private var settingsQuery = ""
-    @State private var cacheBytes: Int64 = 0
-    @State private var cacheMessage: String?
     @State private var editingDebrid: DebridService?
     @State private var debridDraft = ""
     @State private var debridTick = 0
@@ -274,18 +272,6 @@ struct SettingsView: View {
                         .pickerStyle(.menu)
                     }
                     Text("iOS cannot wake the phone or shut it down like the desktop scheduler. The window only gates starting/pausing while the app runs, and background downloads are limited by iOS.").font(.caption).foregroundStyle(.secondary)
-                }
-                Section("Penyimpanan") {
-                    LabeledContent("Cache download", value: formatBytes(cacheBytes))
-                    Button("Hapus Cache") {
-                        let freed = store.clearDownloadCache()
-                        cacheBytes = store.downloadCacheSize()
-                        cacheMessage = freed > 0 ? "Cache dibersihkan, \(formatBytes(freed)) dibebaskan." : "Tidak ada cache yang perlu dibersihkan."
-                    }
-                    if let cacheMessage {
-                        Text(cacheMessage).font(.caption).foregroundStyle(.secondary)
-                    }
-                    Text("Menghapus sisa file sementara (.part dan potongan segmen) dari download yang sudah dihapus atau selesai. File .part milik download yang masih antre, jeda, atau gagal dipertahankan agar bisa dilanjutkan.").font(.caption).foregroundStyle(.secondary)
                 }
             }
             if focus == .debrid {
@@ -429,7 +415,7 @@ struct SettingsView: View {
                     if let siteCacheMessage {
                         Text(siteCacheMessage).font(.caption).foregroundStyle(.secondary)
                     }
-                    Text("Menghapus cache situs (disk dan memori WebKit), cache jaringan, dan cache aplikasi termasuk logo paket unduhan. Cookie, login, kata sandi tersimpan, dan file unduhan tidak dihapus. Segmen unduhan yang masih berjalan juga dipertahankan.").font(.caption).foregroundStyle(.secondary)
+                    Text("Menghapus cache situs (disk dan memori WebKit), cache jaringan, cache aplikasi termasuk logo paket unduhan, dan sisa file sementara unduhan yang sudah selesai atau dihapus. Cookie, login, kata sandi tersimpan, dan file unduhan tidak dihapus. Unduhan yang masih antre, jeda, atau gagal dipertahankan agar bisa dilanjutkan.").font(.caption).foregroundStyle(.secondary)
                 }
             }
             if focus == .about {
@@ -509,7 +495,7 @@ struct SettingsView: View {
                     ToolbarItem(placement: .confirmationAction) { Button("Done") { store.save(); dismiss() } }
                 }
             }
-            .onAppear { cacheBytes = store.downloadCacheSize(); remoteToken = MJRSecrets.ensureRemoteToken(); refreshSiteCacheSize() }
+            .onAppear { remoteToken = MJRSecrets.ensureRemoteToken(); refreshSiteCacheSize() }
             .onReceive(store.$settings.dropFirst()) { _ in store.save() }
             .onReceive(store.$browserSettings.dropFirst()) { _ in store.saveBrowserSettings() }
             .scrollContentBackground(.hidden)
@@ -597,8 +583,12 @@ struct SettingsView: View {
         ]
         WKWebsiteDataStore.default().removeData(ofTypes: types, modifiedSince: .distantPast) {}
         URLCache.shared.removeAllCachedResponses()
+        // Sisa file sementara unduhan yang sudah selesai/dihapus
+        // (kemampuan Hapus Cache lama di Pengaturan → Download,
+        // dilipat ke sini v1.3.10); unduhan antre/jeda/gagal aman.
+        let downloadFreed = store.clearDownloadCache()
         Task.detached(priority: .utility) {
-            let freed = SettingsView.clearAppCachesDirectory()
+            let freed = SettingsView.clearAppCachesDirectory() + downloadFreed
             let size = SettingsView.appCachesSize()
             await MainActor.run {
                 siteCacheBytes = size

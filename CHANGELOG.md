@@ -1,3 +1,7 @@
+## [1.3.10] - 2026-12-13
+
+- Seksi Penyimpanan/Hapus Cache lama di Pengaturan → Download dihapus (permintaan user — sudah ada yang baru di Pengaturan → Browser → Cache). Kemampuan lamanya tidak hilang: Hapus Cache baru kini juga membersihkan sisa file sementara (.part dan potongan segmen) unduhan yang sudah selesai atau dihapus, sementara unduhan antre/jeda/gagal tetap dipertahankan agar bisa dilanjutkan. Isi 1.3.9 ikut terbawa. BELUM terbukti di perangkat.
+
 ## [1.3.9] - 2026-12-13
 
 - Halaman Tentang didesain ulang mengikuti prinsip user: sederhana di permukaan (ikon, nama aplikasi, versi, deskripsi dua kalimat), detail fitur lewat progressive disclosure (tiga DisclosureGroup Peramban/Unduhan/Alat dengan baris SF Symbol + judul + detail singkat), seksi Pengembang (repositori dan lisensi), komponen dan tipografi native yang konsisten dengan halaman Pengaturan lain. Kemampuan aplikasi tidak dikurangi — hanya penyajiannya yang disederhanakan. Isi 1.3.8 ikut terbawa. BELUM terbukti di perangkat.
