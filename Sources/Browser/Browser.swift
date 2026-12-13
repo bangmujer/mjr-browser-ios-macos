@@ -4208,7 +4208,7 @@ final class BrowserSession: ObservableObject {
         // moved=0 di sini supaya vv-sync membangun ulang
         // translateY(-pin) + vvShift, bukan menghapusnya.
         var nextTransform = buildLiftedTransform(origTransform, pin, false, z);
-        applyPinTransformIfChanged(el, nextTransform);
+        if (typeof applyPinTransformIfChanged === 'function') applyPinTransformIfChanged(el, nextTransform);
         after = cssRect(el, z).bottom;
         landed = Math.abs(after - want) <= 4;
         el.setAttribute('data-mjr-moved', '0');
@@ -4216,7 +4216,7 @@ final class BrowserSession: ObservableObject {
           // Masih tidak bergerak: pecahkan over-constraint
           // (top+bottom+height) supaya bottom menjadi efektif.
           el.style.setProperty('top', 'auto', 'important');
-          applyPinTransformIfChanged(el, origTransform);
+          if (typeof applyPinTransformIfChanged === 'function') applyPinTransformIfChanged(el, origTransform);
           after = cssRect(el, z).bottom;
           landed = Math.abs(after - want) <= 4;
           el.setAttribute('data-mjr-moved', landed ? '1' : '0');
@@ -4224,7 +4224,7 @@ final class BrowserSession: ObservableObject {
             // Tidak bisa digerakkan lewat kanal mana pun: pakai
             // fallback transform supaya minimal tidak lebih buruk.
             var fb = buildLiftedTransform(origTransform, pin, false, z);
-            applyPinTransformIfChanged(el, fb);
+            if (typeof applyPinTransformIfChanged === 'function') applyPinTransformIfChanged(el, fb);
             el.setAttribute('data-mjr-moved', '0');
           }
         }
@@ -4498,14 +4498,14 @@ final class BrowserSession: ObservableObject {
           if (covered) { restore(prev); prev.setAttribute(COVERED, '1'); prev.removeAttribute(RELEASE_VOTES); kept.push(prev); }
           else { prev.removeAttribute(COVERED); lift(prev, px, z); prev.removeAttribute(LIFT_KIND_SHEET); prev.removeAttribute(RELEASE_VOTES); kept.push(prev); }
         }
-        else if (voteToRelease(prev)) { rememberLostBar(prev); restore(prev); log('release ' + describe(prev)); }
+        else if (voteToRelease(prev)) { if (typeof rememberLostBar === 'function') rememberLostBar(prev); restore(prev); log('release ' + describe(prev)); }
         else { kept.push(prev); }
       }
-      else if (voteToRelease(prev)) { rememberLostBar(prev); restore(prev); log('restore ' + describe(prev)); }
+      else if (voteToRelease(prev)) { if (typeof rememberLostBar === 'function') rememberLostBar(prev); restore(prev); log('restore ' + describe(prev)); }
       else { kept.push(prev); }
     }
     lifted = kept;
-    scanLostBars(px, z);
+    if (typeof scanLostBars === 'function') scanLostBars(px, z);
     // v1.1.5: drawer yang sudah diberi padding dipertahankan selama
     // panelnya masih terbuka; padding ditegaskan ulang tiap pass
     // (React bisa me-render ulang area scroll dan menghapus inline
@@ -4643,7 +4643,7 @@ final class BrowserSession: ObservableObject {
         // moved=1 di v1.2.61 menulis origTransform polos dan
         // menghilangkan kompensasi visual-viewport (vvShift),
         // sehingga bar melompat naik sebesar vvTop saat vv-scroll.
-        applyPinTransformIfChanged(el, buildLiftedTransform(origTransform, eff, moved, z));
+        if (typeof applyPinTransformIfChanged === 'function') applyPinTransformIfChanged(el, buildLiftedTransform(origTransform, eff, moved, z));
         var curB = parseFloat(el.style.getPropertyValue('bottom') || 'NaN');
         if (curB !== eff || el.style.getPropertyPriority('bottom') !== 'important') el.style.setProperty('bottom', eff + 'px', 'important');
       } else {

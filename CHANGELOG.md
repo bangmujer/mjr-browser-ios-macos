@@ -1,3 +1,7 @@
+## [1.2.86] - 2026-12-13
+
+- Hilangkan "Script error." berulang di console: tiga helper lift script yang dipanggil tapi definisinya hilang sejak revert v1.2.66 (`scanLostBars`, `rememberLostBar`, `applyPinTransformIfChanged`) kini dijaga dengan `typeof ... === 'function'` di ketujuh call site-nya — pemanggilan yang kosong dilewati diam-diam, tidak lagi melempar ReferenceError dari userscript (yang disensor WebKit menjadi "Script error." tanpa detail). Perilaku lift tidak berubah: pemindaian normal tetap jalan; restorasi fungsi pin yang benar tetap menjadi pekerjaan lift yang dipegang pengguna. BELUM terbukti di perangkat.
+
 ## [1.2.85] - 2026-12-13
 
 - Detail console di DevTools: ketuk baris console mana saja untuk membuka sheet detail berisi pesan lengkap, sumber `file:baris:kolom`, dan stack trace kalau ada — bridge halaman kini menangkap `e.filename/lineno/colno` dan `e.error.stack` untuk error, serta stack untuk unhandled rejection. Error lintas origin yang tiba tersanitasi ("Script error." tanpa sumber/stack) ditandai terus terang di sheet sebagai detail yang tidak tersedia, bukan kosong diam-diam. Entri console lama tanpa detail tetap tampil seperti sebelumnya. BELUM terbukti di perangkat.
