@@ -9563,7 +9563,7 @@ struct BrowserView: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .mjrSheetGlass()
                 .scrollContentBackground(.hidden)
-                .presentationDetents([.height(isCustomizingMenu ? 470 : 380)])
+                .presentationDetents([.height(isCustomizingMenu ? 420 : 330)])
                 .presentationDragIndicator(.visible)
         }
         .sheet(item: $shareItem) { item in
