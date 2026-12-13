@@ -1,3 +1,7 @@
+## [1.2.98] - 2026-12-13
+
+- Thumbnail tab kini disimpan ke disk (Application Support/TabThumbnails, JPEG maks lebar 400) dan dimuat lagi saat app dibuka, jadi kartu tab tetap menampilkan isi halaman setelah app ditutup/reload seperti Chrome — sebelumnya hanya di memori dan tab hasil restore tampil kosong. Capture diperbarui saat halaman selesai dimuat, saat pindah tab, saat overview dibuka, dan saat app ke background. Tab privat tidak pernah disimpan; berkas tab yang ditutup dihapus dan berkas yatim dibersihkan saat start. Banner + halaman "Tab tidak aktif" (21 hari, tutup semua) sudah ada sebelumnya dan kini kartunya ikut ber-thumbnail setelah restart. Isi 1.2.97 ikut terbawa. BELUM terbukti di perangkat.
+
 ## [1.2.97] - 2026-12-13
 
 - Status proxy kini ditulis ke console DevTools (permintaan user): saat proxy diaktifkan/diubah dan sekali saat browser pertama dibuka dengan proxy aktif, app menguji koneksi nyata lewat proxy (permintaan HTTPS kecil via URLSession ber-proxy) lalu mencatat hasilnya di console tab aktif — "[proxy] Terhubung — internet lewat SOCKS5 127.0.0.1:10800 (HTTP 204, … ms)", atau peringatan/error yang membedakan proxy tidak terjangkau vs proxy hidup tapi internet lewat proxy gagal (cek TCP pembeda). Proxy dimatikan juga dicatat. Uji di-debounce 800ms agar edit host/port tidak memicu uji beruntun. Isi 1.2.96 ikut terbawa. BELUM terbukti di perangkat.

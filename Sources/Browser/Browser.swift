@@ -1500,6 +1500,7 @@ final class BrowserSession: ObservableObject {
 
     init() {
         reloadTabs()
+        loadPersistedThumbnails()
     }
 
     /// Restores the saved tabs (URLs only, private tabs excluded) — run
@@ -1568,6 +1569,7 @@ final class BrowserSession: ObservableObject {
         // replaced the tab): selecting a dead id left the browser on a
         // blank screen instead of the fresh start page.
         guard tabs.contains(where: { $0.id == id }) else { return }
+        if selectedID != id { captureThumbnail(for: selectedID) }
         selectedID = id
         detectedMedia = []
         touchTab(id)
@@ -1605,6 +1607,7 @@ final class BrowserSession: ObservableObject {
         tabs.removeAll { $0.id == id }
         for gi in groups.indices { groups[gi].tabIDs.removeAll { $0 == id } }
         thumbnails.removeValue(forKey: id)
+        deletePersistedThumbnail(for: id)
         webViews[id]?.stopLoading()
         webViews.removeValue(forKey: id)
         loadingPending.removeValue(forKey: id)
@@ -1625,12 +1628,14 @@ final class BrowserSession: ObservableObject {
     /// pernah mentok di ujung.
     func selectNextTab() {
         guard tabs.count > 1, let idx = tabs.firstIndex(where: { $0.id == selectedID }) else { return }
+        captureThumbnail(for: selectedID)
         selectedID = tabs[(idx + 1) % tabs.count].id
         saveTabs()
     }
 
     func selectPreviousTab() {
         guard tabs.count > 1, let idx = tabs.firstIndex(where: { $0.id == selectedID }) else { return }
+        captureThumbnail(for: selectedID)
         selectedID = tabs[(idx - 1 + tabs.count) % tabs.count].id
         saveTabs()
     }
@@ -1644,6 +1649,7 @@ final class BrowserSession: ObservableObject {
         webViews[id]?.stopLoading()
         webViews.removeValue(forKey: id)
         thumbnails.removeValue(forKey: id)
+        deletePersistedThumbnail(for: id)
         loadingPending.removeValue(forKey: id)
         lastHistoryURL.removeValue(forKey: id)
         for gi in groups.indices { groups[gi].tabIDs.removeAll { $0 == id } }
@@ -2086,7 +2092,80 @@ final class BrowserSession: ObservableObject {
         guard let webView = webViews[id] else { return }
         webView.takeSnapshot(with: nil) { [weak self] image, _ in
             guard let image else { return }
-            DispatchQueue.main.async { self?.thumbnails[id] = image }
+            DispatchQueue.main.async {
+                guard let self else { return }
+                self.thumbnails[id] = image
+                self.persistThumbnail(image, for: id)
+            }
+        }
+    }
+
+    // v1.2.98: thumbnail tab disimpan ke disk supaya kartu tab
+    // tetap menampilkan isi halaman setelah app ditutup/dibuka
+    // lagi (seperti Chrome) — sebelumnya hanya di memori, jadi
+    // tab hasil restore tampil kosong. Tab privat tidak pernah
+    // disimpan, sama seperti sesi tab-nya.
+    private static var thumbnailsDir: URL {
+        FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+            .appendingPathComponent("TabThumbnails", isDirectory: true)
+    }
+
+    private func thumbnailFileURL(for id: UUID) -> URL {
+        Self.thumbnailsDir.appendingPathComponent(id.uuidString + ".jpg")
+    }
+
+    private func persistThumbnail(_ image: UIImage, for id: UUID) {
+        guard tabs.first(where: { $0.id == id })?.isIncognito == false else { return }
+        let dir = Self.thumbnailsDir
+        let file = thumbnailFileURL(for: id)
+        DispatchQueue.global(qos: .utility).async {
+            let maxWidth: CGFloat = 400
+            var thumb = image
+            if image.size.width > maxWidth {
+                let scale = maxWidth / image.size.width
+                let size = CGSize(width: maxWidth, height: image.size.height * scale)
+                thumb = UIGraphicsImageRenderer(size: size).image { _ in
+                    image.draw(in: CGRect(origin: .zero, size: size))
+                }
+            }
+            guard let data = thumb.jpegData(compressionQuality: 0.72) else { return }
+            try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+            try? data.write(to: file, options: .atomic)
+        }
+    }
+
+    private func deletePersistedThumbnail(for id: UUID) {
+        let file = thumbnailFileURL(for: id)
+        DispatchQueue.global(qos: .utility).async {
+            try? FileManager.default.removeItem(at: file)
+        }
+    }
+
+    /// Muat thumbnail tersimpan untuk tab hasil restore + hapus
+    /// berkas yatim milik tab yang sudah ditutup.
+    func loadPersistedThumbnails() {
+        let ids = tabs.filter { !$0.isIncognito }.map { $0.id }
+        let dir = Self.thumbnailsDir
+        DispatchQueue.global(qos: .utility).async { [weak self] in
+            var loaded: [UUID: UIImage] = [:]
+            for id in ids {
+                let file = dir.appendingPathComponent(id.uuidString + ".jpg")
+                if let data = try? Data(contentsOf: file), let image = UIImage(data: data) {
+                    loaded[id] = image
+                }
+            }
+            if let files = try? FileManager.default.contentsOfDirectory(at: dir, includingPropertiesForKeys: nil) {
+                let keep = Set(ids.map { $0.uuidString + ".jpg" })
+                for file in files where !keep.contains(file.lastPathComponent) {
+                    try? FileManager.default.removeItem(at: file)
+                }
+            }
+            DispatchQueue.main.async {
+                guard let self else { return }
+                for (id, image) in loaded where self.thumbnails[id] == nil {
+                    self.thumbnails[id] = image
+                }
+            }
         }
     }
 
@@ -7100,6 +7179,7 @@ struct BrowserWebView: UIViewRepresentable {
             session.installBottomBarLift(to: webView)
             session.pushDevToolsCollect(to: webView)
             session.scheduleMediaScan()
+            if session.selectedID == tabID { session.captureThumbnail(for: tabID) }
         }
 
         func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
@@ -8980,7 +9060,7 @@ struct BrowserView: View {
         // Save open tabs when the app backgrounds or the browser
         // closes, so a swipe-out-of-recents restart restores them.
         .onChange(of: scenePhase) { phase in
-            if phase != .active { session.saveTabs() }
+            if phase != .active { session.captureThumbnail(for: session.selectedID); session.saveTabs() }
         }
         .onChange(of: isEditingAddress) { editing in
             session.suppressChromeCollapse = editing
