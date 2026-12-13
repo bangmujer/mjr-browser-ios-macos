@@ -11437,127 +11437,111 @@ private func mjrHost(_ urlString: String) -> String? {
     return host.hasPrefix("www.") ? String(host.dropFirst(4)) : host
 }
 
-/// Detail Laporan Privasi gaya Safari: statistik pemblokiran yang
-/// terdeteksi dari halaman (beban gagal yang cocok dengan daftar
-/// host pelacak/iklan MJR Browser — WebKit tidak melaporkan pemblokiran,
-/// jadi tidak ada hitungan resmi) plus statistik 30 hari terakhir
-/// dari riwayat di perangkat ini. Tidak ada angka yang dibuat-buat.
+/// Detail Laporan Privasi gaya Activity Rings (Opsi 7, pilihan
+/// Ruslim 2026-12-14): tiga cincin konsentris — pelacak & iklan
+/// diblokir, situs dengan blokir, situs dikunjungi — dengan
+/// pilihan periode 7 hari / 30 hari / sepanjang waktu. Isi cincin
+/// adalah proporsi nilai periode terhadap total sepanjang waktu,
+/// jadi tidak ada target karangan. Statistik pemblokiran terdeteksi
+/// dari halaman (beban gagal yang cocok dengan daftar host
+/// pelacak/iklan MJR Browser — WebKit tidak melaporkan pemblokiran,
+/// jadi tidak ada hitungan resmi). Semua angka dari data di
+/// perangkat ini; tidak ada yang dibuat-buat. Warna memakai token
+/// dinamis MJR (mjrBackground/mjrSurface/mjrBorder) sehingga light
+/// dan dark mode mengikuti sistem, di iOS maupun Catalyst.
 struct PrivacyReportDetailView: View {
     @EnvironmentObject var store: DownloadStore
     @Environment(\.dismiss) var dismiss
+    @State private var period: PrivacyPeriod = .week
+    @State private var appeared = false
 
-    private var cutoff30: Date { Calendar.current.date(byAdding: .day, value: -30, to: Date()) ?? .distantPast }
-    private var recentHistory: [BrowserHistoryEntry] { store.browserHistory.filter { $0.date >= cutoff30 } }
-    private var distinctHosts: Int { Set(recentHistory.compactMap { mjrHost($0.urlString) }).count }
+    private var snapshot: BlockStatsStore.Snapshot { store.blockStats.snapshot }
+
+    private func cutoff(days: Int) -> Date {
+        Calendar.current.date(byAdding: .day, value: -days, to: Date()) ?? .distantPast
+    }
+    private var periodHistory: [BrowserHistoryEntry] {
+        switch period {
+        case .week: return store.browserHistory.filter { $0.date >= cutoff(days: 7) }
+        case .month: return store.browserHistory.filter { $0.date >= cutoff(days: 30) }
+        case .all: return store.browserHistory
+        }
+    }
+    private func distinctHosts(in entries: [BrowserHistoryEntry]) -> Int {
+        Set(entries.compactMap { mjrHost($0.urlString) }).count
+    }
+    private var blocked: Int {
+        switch period {
+        case .week: return snapshot.blocked7
+        case .month: return snapshot.blocked30
+        case .all: return snapshot.total
+        }
+    }
+    private var sites: Int {
+        switch period {
+        case .week: return snapshot.sites7
+        case .month: return snapshot.sites30
+        case .all: return snapshot.sitesTotal
+        }
+    }
+    private var visited: Int { distinctHosts(in: periodHistory) }
+    private var visitedAll: Int { distinctHosts(in: store.browserHistory) }
+    private var topHosts: [(host: String, count: Int)] {
+        switch period {
+        case .week: return snapshot.topHosts7
+        case .month: return snapshot.topHosts30
+        case .all: return snapshot.topHosts
+        }
+    }
+    private var topPages: [(host: String, count: Int)] {
+        switch period {
+        case .week: return snapshot.topPages7
+        case .month: return snapshot.topPages30
+        case .all: return snapshot.topPages
+        }
+    }
     private var mostVisitedHosts: [(host: String, count: Int)] {
         var counts: [String: Int] = [:]
-        for entry in recentHistory {
+        for entry in periodHistory {
             if let h = mjrHost(entry.urlString) { counts[h, default: 0] += 1 }
         }
         return counts.sorted { $0.value > $1.value }.prefix(10).map { (host: $0.key, count: $0.value) }
+    }
+    private func fraction(_ value: Int, of total: Int) -> Double {
+        guard total > 0, value > 0 else { return 0 }
+        return min(1, Double(value) / Double(total))
+    }
+    private var ringFractions: [Double] {
+        [fraction(blocked, of: snapshot.total),
+         fraction(sites, of: snapshot.sitesTotal),
+         fraction(visited, of: visitedAll)]
     }
 
     var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(alignment: .leading, spacing: 20) {
-                    Text("AdBlock memblokir iklan dan pelacak berdasarkan daftar aturan Ghostery dan filter kustom Anda. Jumlah diblokir dihitung dari beban halaman yang gagal dan cocok dengan daftar host pelacak/iklan — terdeteksi dari halaman, karena WebKit tidak melaporkan pemblokirannya. Semua data disimpan di perangkat ini dan tidak dikirim ke mana pun.")
-                        .font(.subheadline)
-                    Text("7 hari terakhir")
-                        .font(.subheadline).foregroundStyle(.secondary)
-                    HStack(spacing: 0) {
-                        statBox(label: "Pelacak & iklan diblokir", value: "\(store.blockStats.snapshot.blocked7)")
-                        Divider().frame(height: 44)
-                        statBox(label: "Situs dengan blokir", value: "\(store.blockStats.snapshot.sites7)")
-                    }
-                    VStack(alignment: .leading, spacing: 12) {
-                        Text("Pelacak & iklan paling sering diblokir")
-                            .font(.headline)
-                        if store.blockStats.snapshot.topHosts.isEmpty {
-                            Text("Belum ada blokir terdeteksi. Buka beberapa situs dengan AdBlock aktif.")
-                                .font(.subheadline).foregroundStyle(.secondary)
-                        } else {
-                            ForEach(store.blockStats.snapshot.topHosts.prefix(5), id: \.host) { item in
-                                HStack {
-                                    VStack(alignment: .leading, spacing: 2) {
-                                        Text(item.host).font(.subheadline)
-                                        Text("Diblokir oleh Pelindung").font(.caption).foregroundStyle(.secondary)
-                                    }
-                                    Spacer()
-                                    Text("\(item.count)").font(.subheadline.weight(.semibold))
-                                }
-                            }
-                        }
-                    }
-                    VStack(alignment: .leading, spacing: 12) {
-                        Text("Situs dengan blokir paling banyak")
-                            .font(.headline)
-                        if store.blockStats.snapshot.topPages.isEmpty {
-                            Text("Belum ada blokir terdeteksi.")
-                                .font(.subheadline).foregroundStyle(.secondary)
-                        } else {
-                            ForEach(store.blockStats.snapshot.topPages.prefix(5), id: \.host) { item in
-                                HStack {
-                                    VStack(alignment: .leading, spacing: 2) {
-                                        Text(item.host).font(.subheadline)
-                                        Text(blockedPageSubtitle(item)).font(.caption).foregroundStyle(.secondary)
-                                    }
-                                    Spacer()
-                                    Text("\(item.count)").font(.subheadline.weight(.semibold))
-                                }
-                            }
-                        }
-                    }
-                    VStack(alignment: .leading, spacing: 12) {
-                        Text("Daftar sepanjang waktu")
-                            .font(.headline)
-                        if store.blockStats.snapshot.topHosts.isEmpty {
-                            Text("Belum ada data.")
-                                .font(.subheadline).foregroundStyle(.secondary)
-                        } else {
-                            ForEach(store.blockStats.snapshot.topHosts, id: \.host) { item in
-                                HStack {
-                                    Text(item.host).font(.subheadline)
-                                    Spacer()
-                                    Text("\(item.count)").font(.subheadline.weight(.semibold))
-                                }
-                            }
-                        }
-                    }
-                    Text("30 hari terakhir")
-                        .font(.subheadline).foregroundStyle(.secondary)
-                    HStack(spacing: 0) {
-                        statBox(label: "Situs web dikunjungi", value: "\(distinctHosts)")
-                        Divider().frame(height: 44)
-                        statBox(label: "Filter kustom", value: "\(store.browserSettings.customBlockFilters.count)")
-                    }
-                    VStack(alignment: .leading, spacing: 12) {
-                        Text("Situs web yang paling sering dikunjungi")
-                            .font(.headline)
-                        if mostVisitedHosts.isEmpty {
-                            Text("Belum ada riwayat 30 hari terakhir.")
-                                .font(.subheadline).foregroundStyle(.secondary)
-                        } else {
-                            let maxCount = max(1, mostVisitedHosts.map { $0.count }.max() ?? 1)
-                            ForEach(mostVisitedHosts.indices, id: \.self) { i in
-                                let item = mostVisitedHosts[i]
-                                VStack(alignment: .leading, spacing: 4) {
-                                    Text(item.host).font(.subheadline)
-                                    HStack(spacing: 8) {
-                                        Capsule().fill(Color.green)
-                                            .frame(width: 20 + 56 * CGFloat(item.count) / CGFloat(maxCount), height: 6)
-                                        Text("\(item.count)").font(.subheadline).foregroundStyle(.secondary)
-                                    }
-                                }
-                            }
-                        }
-                    }
-                    Text("Tab privat tidak menyimpan riwayat, jadi tidak dihitung di sini.")
-                        .font(.caption).foregroundStyle(.secondary)
+                VStack(alignment: .leading, spacing: 16) {
+                    periodPicker
+                    ringsCard
+                    hostCard(title: "Pelacak & iklan paling sering diblokir",
+                             emptyText: "Belum ada blokir terdeteksi. Buka beberapa situs dengan AdBlock aktif.",
+                             items: Array(topHosts.prefix(5)),
+                             subtitle: { _ in "Diblokir oleh Pelindung" })
+                    hostCard(title: "Situs dengan blokir paling banyak",
+                             emptyText: "Belum ada blokir terdeteksi.",
+                             items: Array(topPages.prefix(5)),
+                             subtitle: { blockedPageSubtitle($0) })
+                    hostCard(title: "Situs web yang paling sering dikunjungi",
+                             emptyText: "Belum ada riwayat pada periode ini.",
+                             items: mostVisitedHosts,
+                             subtitle: { "\($0.count) kunjungan" })
+                    filterCard
+                    footnote
                 }
                 .padding(20)
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
+            .background(Color.mjrBackground)
             .navigationTitle("Laporan Privasi")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -11569,23 +11553,204 @@ struct PrivacyReportDetailView: View {
                     }
                 }
             }
+            .onAppear {
+                withAnimation(.spring(response: 0.9, dampingFraction: 0.82)) { appeared = true }
+            }
         }
     }
 
+    private var periodPicker: some View {
+        Picker("Periode", selection: Binding(
+            get: { period },
+            set: { newValue in
+                withAnimation(.spring(response: 0.55, dampingFraction: 0.85)) { period = newValue }
+            })) {
+            ForEach(PrivacyPeriod.allCases) { p in
+                Text(p.label).tag(p)
+            }
+        }
+        .pickerStyle(.segmented)
+    }
+
+    private var ringsCard: some View {
+        HStack(spacing: 22) {
+            PrivacyActivityRings(fractions: ringFractions, appeared: appeared)
+            VStack(alignment: .leading, spacing: 14) {
+                legendRow(color: .privacyRingPink, value: blocked, label: "Pelacak & iklan diblokir")
+                legendRow(color: .privacyRingGreen, value: sites, label: "Situs dengan blokir")
+                legendRow(color: .privacyRingCyan, value: visited, label: "Situs dikunjungi")
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(20)
+        .background(Color.mjrSurface, in: RoundedRectangle(cornerRadius: 26))
+        .overlay(RoundedRectangle(cornerRadius: 26).stroke(Color.mjrBorder, lineWidth: 1))
+    }
+
+    private func legendRow(color: Color, value: Int, label: String) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            HStack(spacing: 7) {
+                Circle().fill(color).frame(width: 9, height: 9)
+                Text("\(value)")
+                    .font(.title2.weight(.bold))
+                    .foregroundStyle(color)
+                    .contentTransition(.numericText())
+            }
+            Text(label).font(.caption).foregroundStyle(.secondary)
+        }
+    }
+
+    private func hostCard(title: String, emptyText: String,
+                          items: [(host: String, count: Int)],
+                          subtitle: @escaping ((host: String, count: Int)) -> String) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(title).font(.headline)
+                .padding(.bottom, 4)
+            if items.isEmpty {
+                Text(emptyText).font(.subheadline).foregroundStyle(.secondary)
+                    .padding(.vertical, 6)
+            } else {
+                let maxCount = max(1, items.map { $0.count }.max() ?? 1)
+                ForEach(items.indices, id: \.self) { index in
+                    let item = items[index]
+                    if index > 0 { Divider() }
+                    PrivacyHostRow(host: item.host,
+                                   subtitle: subtitle(item),
+                                   count: item.count,
+                                   fraction: Double(item.count) / Double(maxCount),
+                                   appeared: appeared)
+                }
+            }
+        }
+        .padding(18)
+        .background(Color.mjrSurface, in: RoundedRectangle(cornerRadius: 22))
+        .overlay(RoundedRectangle(cornerRadius: 22).stroke(Color.mjrBorder, lineWidth: 1))
+    }
+
+    private var filterCard: some View {
+        HStack(spacing: 12) {
+            Image(systemName: "line.3.horizontal.decrease.circle.fill")
+                .font(.title2)
+                .foregroundStyle(Color.mjrAccent)
+            VStack(alignment: .leading, spacing: 2) {
+                Text("Filter kustom").font(.subheadline.weight(.semibold))
+                Text("Aturan tambahan dari Anda, di luar daftar Ghostery")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+            Spacer()
+            Text("\(store.browserSettings.customBlockFilters.count)")
+                .font(.title3.weight(.bold))
+        }
+        .padding(18)
+        .background(Color.mjrSurface, in: RoundedRectangle(cornerRadius: 22))
+        .overlay(RoundedRectangle(cornerRadius: 22).stroke(Color.mjrBorder, lineWidth: 1))
+    }
+
+    private var footnote: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("AdBlock memblokir iklan dan pelacak berdasarkan daftar aturan Ghostery dan filter kustom Anda. Jumlah diblokir dihitung dari beban halaman yang gagal dan cocok dengan daftar host pelacak/iklan — terdeteksi dari halaman, karena WebKit tidak melaporkan pemblokirannya. Semua data disimpan di perangkat ini dan tidak dikirim ke mana pun.")
+            Text("Tab privat tidak menyimpan riwayat, jadi tidak dihitung di sini.")
+        }
+        .font(.caption)
+        .foregroundStyle(.secondary)
+        .padding(.horizontal, 4)
+    }
+
     private func blockedPageSubtitle(_ item: (host: String, count: Int)) -> String {
-        let visits = recentHistory.filter { mjrHost($0.urlString) == item.host }.count
+        let visits = periodHistory.filter { mjrHost($0.urlString) == item.host }.count
         if visits > 0 {
             return String(format: "Rata-rata %.1f diblokir per kunjungan", Double(item.count) / Double(visits))
         }
         return "\(item.count) diblokir"
     }
+}
 
-    private func statBox(label: String, value: String) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text(label).font(.subheadline).foregroundStyle(.secondary)
-            Text(value).font(.title2.weight(.semibold))
+private enum PrivacyPeriod: String, CaseIterable, Identifiable {
+    case week, month, all
+    var id: String { rawValue }
+    var label: String {
+        switch self {
+        case .week: return "7 hari"
+        case .month: return "30 hari"
+        case .all: return "Sepanjang waktu"
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+private extension Color {
+    static let privacyRingPink = Color(red: 0.98, green: 0.07, blue: 0.31)
+    static let privacyRingGreen = Color(red: 0.19, green: 0.82, blue: 0.35)
+    static let privacyRingCyan = Color(red: 0.39, green: 0.82, blue: 1.0)
+}
+
+/// Tiga cincin konsentris gaya Activity Rings. Isi tiap cincin
+/// adalah proporsi periode terpilih terhadap total sepanjang
+/// waktu; animasi spring berurutan dari cincin terluar.
+private struct PrivacyActivityRings: View {
+    var fractions: [Double]
+    var appeared: Bool
+
+    var body: some View {
+        ZStack {
+            ring(index: 0, diameter: 168, color: .privacyRingPink)
+            ring(index: 1, diameter: 128, color: .privacyRingGreen)
+            ring(index: 2, diameter: 88, color: .privacyRingCyan)
+        }
+        .frame(width: 168, height: 168)
+    }
+
+    private func ring(index: Int, diameter: CGFloat, color: Color) -> some View {
+        let lineWidth: CGFloat = 15
+        let target = index < fractions.count ? min(1, max(0, fractions[index])) : 0
+        let shown = appeared ? target : 0
+        return ZStack {
+            Circle().stroke(color.opacity(0.16), lineWidth: lineWidth)
+            Circle()
+                .trim(from: 0, to: max(0.001, shown))
+                .stroke(color, style: StrokeStyle(lineWidth: lineWidth, lineCap: .round))
+                .rotationEffect(.degrees(-90))
+        }
+        .frame(width: diameter, height: diameter)
+        .animation(.spring(response: 0.9, dampingFraction: 0.82).delay(Double(index) * 0.12), value: shown)
+    }
+}
+
+private struct PrivacyHostRow: View {
+    var host: String
+    var subtitle: String
+    var count: Int
+    var fraction: Double
+    var appeared: Bool
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 7) {
+            HStack(spacing: 12) {
+                FaviconView(host: host, size: 34)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(host).font(.subheadline.weight(.semibold)).lineLimit(1)
+                    Text(subtitle).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                }
+                Spacer()
+                Text("\(count)")
+                    .font(.subheadline.weight(.bold))
+                    .contentTransition(.numericText())
+            }
+            GeometryReader { geo in
+                ZStack(alignment: .leading) {
+                    Capsule().fill(Color.mjrSurfaceMuted)
+                    Capsule()
+                        .fill(LinearGradient(colors: [.privacyRingGreen,
+                                                      Color(red: 0.13, green: 0.77, blue: 0.37)],
+                                             startPoint: .leading, endPoint: .trailing))
+                        .frame(width: appeared ? max(10, geo.size.width * fraction) : 10)
+                }
+            }
+            .frame(height: 6)
+            .padding(.leading, 46)
+            .animation(.spring(response: 0.8, dampingFraction: 0.85), value: appeared)
+            .animation(.spring(response: 0.8, dampingFraction: 0.85), value: fraction)
+        }
+        .padding(.vertical, 7)
     }
 }
 

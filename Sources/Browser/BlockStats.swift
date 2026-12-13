@@ -169,9 +169,16 @@ final class BlockStatsStore: ObservableObject {
     struct Snapshot {
         var blocked7 = 0
         var sites7 = 0
+        var blocked30 = 0
+        var sites30 = 0
         var total = 0
+        var sitesTotal = 0
         var topHosts: [(host: String, count: Int)] = []
         var topPages: [(host: String, count: Int)] = []
+        var topHosts7: [(host: String, count: Int)] = []
+        var topPages7: [(host: String, count: Int)] = []
+        var topHosts30: [(host: String, count: Int)] = []
+        var topPages30: [(host: String, count: Int)] = []
     }
 
     @Published private(set) var snapshot = Snapshot()
@@ -219,22 +226,37 @@ final class BlockStatsStore: ObservableObject {
 
     private func recompute() {
         let cal = Calendar.current
-        var blocked7 = 0
-        var sites7 = Set<String>()
-        for offset in 0..<7 {
+        var hosts7: [String: Int] = [:]
+        var pages7: [String: Int] = [:]
+        var hosts30: [String: Int] = [:]
+        var pages30: [String: Int] = [:]
+        for offset in 0..<30 {
             let day = cal.date(byAdding: .day, value: -offset, to: Date()) ?? Date()
             let key = Self.dayFormatter.string(from: day)
-            if let bucket = persisted.daily[key] {
-                blocked7 += bucket.hosts.values.reduce(0, +)
-                sites7.formUnion(bucket.pages.keys)
+            guard let bucket = persisted.daily[key] else { continue }
+            for (host, count) in bucket.hosts { hosts30[host, default: 0] += count }
+            for (page, count) in bucket.pages { pages30[page, default: 0] += count }
+            if offset < 7 {
+                for (host, count) in bucket.hosts { hosts7[host, default: 0] += count }
+                for (page, count) in bucket.pages { pages7[page, default: 0] += count }
             }
         }
+        func top(_ dict: [String: Int], _ limit: Int) -> [(host: String, count: Int)] {
+            dict.sorted { $0.value > $1.value }.prefix(limit).map { (host: $0.key, count: $0.value) }
+        }
         snapshot = Snapshot(
-            blocked7: blocked7,
-            sites7: sites7.count,
+            blocked7: hosts7.values.reduce(0, +),
+            sites7: pages7.count,
+            blocked30: hosts30.values.reduce(0, +),
+            sites30: pages30.count,
             total: persisted.allTimeHosts.values.reduce(0, +),
-            topHosts: persisted.allTimeHosts.sorted { $0.value > $1.value }.prefix(20).map { (host: $0.key, count: $0.value) },
-            topPages: persisted.allTimePages.sorted { $0.value > $1.value }.prefix(10).map { (host: $0.key, count: $0.value) }
+            sitesTotal: persisted.allTimePages.count,
+            topHosts: top(persisted.allTimeHosts, 20),
+            topPages: top(persisted.allTimePages, 10),
+            topHosts7: top(hosts7, 10),
+            topPages7: top(pages7, 10),
+            topHosts30: top(hosts30, 10),
+            topPages30: top(pages30, 10)
         )
     }
 
