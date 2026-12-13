@@ -1,3 +1,7 @@
+## [1.3.13] - 2026-12-13
+
+- Lewati Timer diperluas dari audit pola situs timer lain (permintaan user): kata "tunggu" saja kini dihitung teks menunggu, atribut disabled pada elemen <a> dihitung terkunci, dan hitung mundur berupa angka dalam kurung di teks tombol terkunci ("Download (10)") ikut meng-arm. Syarat tombol unduh terkunci tetap wajib, jadi teks artikel tetap tidak meng-arm. Kembaran native disamakan, JS lolos node --check. Isi 1.3.12 ikut terbawa.
+
 ## [1.3.12] - 2026-12-13
 
 - Lewati Timer: kenali kunci gaya sfile (diagnosis dari source sfile.co + source sendiri, atas persetujuan user). Tombol yang dikunci dengan pointer-events:none dan/atau class cursor-not-allowed kini dihitung terkunci, sehingga countdown yang ditulis di tombol itu sendiri ("Tunggu n detik…") meng-arm scaling seperti dulu — tanpa membuka lagi lubang audit M6 (teks artikel tetap tidak dihitung). Kembaran native disamakan, JS lolos node --check. Apakah server sfile menerima klik lebih awal masih harus dibuktikan di perangkat. Isi 1.3.11 ikut terbawa.

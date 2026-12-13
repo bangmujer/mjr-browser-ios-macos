@@ -202,7 +202,7 @@ extension BrowserSession {
           }
           var DOWNLOAD_RE = /(download|unduh|get\s*link|continue|lanjutkan|free\s*download|go\s*to\s*link|go\s*to\s*download)/i;
           var COUNT_RE = /(\d+)\s*(seconds?|secs?|detik)/i;
-          var WAIT_RE = /please\s*wait|mohon\s*tunggu|waiting|preparing/i;
+          var WAIT_RE = /please\s*wait|mohon\s*tunggu|tunggu|waiting|preparing/i;
           // Teks tombol Get Link (dan sejenisnya). DOWNLOAD_NOW tidak masuk ke
           // sini dengan sengaja: tombol awal "Download Now" bukan target klik.
           // v1.0.73: + "Go to Link" (freesupportfiles) dan varian lain.
@@ -417,13 +417,13 @@ extension BrowserSession {
                 // cursor-not-allowed, countdown ditulis di tombolnya
                 // sendiri. Tanpa ini episode tidak pernah ter-arm:
                 // ketukan tembus, teks countdown bukan widget timer.
-                var gated = el.disabled || el.getAttribute('aria-disabled') === 'true' || el.classList.contains('disabled') || el.classList.contains('cursor-not-allowed') || isHidden(el);
+                var gated = el.disabled || el.getAttribute('disabled') !== null || el.getAttribute('aria-disabled') === 'true' || el.classList.contains('disabled') || el.classList.contains('cursor-not-allowed') || isHidden(el);
                 if (!gated) {
                   try { gated = window.getComputedStyle(el).pointerEvents === 'none'; } catch (e) {}
                 }
                 if (!gated) continue;
                 var near = nearbyText(el);
-                if (!(COUNT_RE.test(text) || COUNT_RE.test(near) || WAIT_RE.test(near) || scopedCountdown)) continue;
+                if (!(COUNT_RE.test(text) || COUNT_RE.test(near) || WAIT_RE.test(text) || WAIT_RE.test(near) || /\(\d{1,3}\)\s*$/.test(text.trim()) || scopedCountdown)) continue;
                 gatedSeen = true;
                 if (stoodDown) continue;
                 if (!episodeStart) episodeStart = now;
