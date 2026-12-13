@@ -1811,6 +1811,16 @@ final class BrowserSession: ObservableObject {
     /// script re-reports on every page.
     @Published private var liftedBarClearances: [UUID: CGFloat] = [:]
 
+    /// v1.2.96: tab yang panel/drawer/sheet web-nya sedang terbuka
+    /// (dilaporkan lift script lewat mjrLiftGeometry). Tombol
+    /// melayang media/DevTools minggir selama panel terbuka karena
+    /// mereka menimpa isi panel.
+    @Published private var panelOpenTabs: Set<UUID> = []
+    var selectedTabPanelOpen: Bool {
+        guard let id = selectedTab?.id else { return false }
+        return panelOpenTabs.contains(id)
+    }
+
     /// Safari-style collapsing chrome (v1.1.6): true while the user is
     /// scrolling down a page — the bottom bar shrinks to a small
     /// host-only pill and the back/tab/menu buttons hide. Scrolling up
@@ -1823,9 +1833,15 @@ final class BrowserSession: ObservableObject {
 
     func clearLiftGeometry(for tabID: UUID) {
         liftedBarClearances.removeValue(forKey: tabID)
+        panelOpenTabs.remove(tabID)
     }
 
     func onLiftGeometryMessage(tabID: UUID, body: [String: Any]) {
+        if let open = body["panelOpen"] as? Bool {
+            if open { panelOpenTabs.insert(tabID) } else { panelOpenTabs.remove(tabID) }
+        } else if let open = body["panelOpen"] as? NSNumber {
+            if open.boolValue { panelOpenTabs.insert(tabID) } else { panelOpenTabs.remove(tabID) }
+        }
         if let n = body["clearance"] as? NSNumber {
             liftedBarClearances[tabID] = CGFloat(n.doubleValue)
         } else if let d = body["clearance"] as? Double {
@@ -2888,13 +2904,14 @@ final class BrowserSession: ObservableObject {
   var lastScrollAt = 0;
   var lastPostedClearance = null;
   var noBarPosted = false;
+  var lastPostedPanelOpen = false;
   var mo = null;
   var vvRafId = null;
   var APPLIED_TRANSFORM_ATTR = 'data-mjr-applied-transform';
   function postLiftGeometry(clearance) {
     try {
       if (window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.mjrLiftGeometry) {
-        window.webkit.messageHandlers.mjrLiftGeometry.postMessage({ clearance: clearance });
+        window.webkit.messageHandlers.mjrLiftGeometry.postMessage({ clearance: clearance, panelOpen: lastPostedPanelOpen });
       }
     } catch (e) {}
   }
@@ -3437,7 +3454,9 @@ final class BrowserSession: ObservableObject {
   var PANEL_ORIG_PAD = 'data-mjr-orig-ppad';
   var PANEL_ORIG_TOP = 'data-mjr-orig-ptop';
   var PANEL_SPAN = 'data-mjr-panel-span';
+  var PANEL_FS_PAD = 'data-mjr-panel-fs-pad';
   var extendedPanels = [];
+  var fsPaddedPanels = [];
   function isPanelDialog(el) {
     var node = el;
     while (node && node !== document.documentElement) {
@@ -3712,6 +3731,29 @@ final class BrowserSession: ObservableObject {
       node = parentOf(node);
       hops++;
     }
+  }
+  // v1.2.96: panel fullscreen (Mix/playlist YouTube mengembang
+  // penuh) geometrinya milik YouTube dan extension dilepas,
+  // tapi baris terbawahnya tenggelam di belakang pil + tab bar
+  // tanpa ruang scroll untuk naik. Beri padding-bottom saja
+  // pada scroller-nya sebesar chrome + 12 (seperti padDrawer),
+  // tanpa menggeser atau merentangkan panel. Nilai asli
+  // disimpan dan dikembalikan saat panel keluar fullscreen.
+  function padFullscreenPanel(scroller, px) {
+    if (scroller.hasAttribute(PANEL_EXT)) return;
+    var pad = Math.max(0, px + 12);
+    if (!scroller.hasAttribute(PANEL_FS_PAD)) scroller.setAttribute(PANEL_FS_PAD, scroller.style.paddingBottom || '');
+    var cur = parseFloat(scroller.style.paddingBottom) || 0;
+    if (Math.abs(cur - pad) > 0.5) scroller.style.paddingBottom = pad + 'px';
+  }
+  function restoreFsPad(scroller) {
+    if (!scroller.hasAttribute(PANEL_FS_PAD)) return;
+    // Extension setengah panel sudah mengambil alih padding-nya;
+    // jangan timpa, cukup lepas pembukuan fullscreen.
+    if (!scroller.hasAttribute(PANEL_EXT)) {
+      scroller.style.paddingBottom = scroller.getAttribute(PANEL_FS_PAD) || '';
+    }
+    scroller.removeAttribute(PANEL_FS_PAD);
   }
   function findPanelScrollers(px, z) {
     var out = [];
@@ -4628,6 +4670,26 @@ final class BrowserSession: ObservableObject {
       }
     }
     extendedPanels = keptPanels;
+    // v1.2.96: pad panel fullscreen (lihat padFullscreenPanel).
+    // Dijalankan setelah extension setengah panel supaya transisi
+    // setengah <-> fullscreen tidak dobel padding.
+    var fsKept = [];
+    var fsSeeds = [];
+    try { fsSeeds = document.querySelectorAll('.engagement-panel-content-wrapper, ytm-engagement-panel'); } catch (eFs) {}
+    for (var fi = 0; fi < fsSeeds.length; fi++) {
+      var fsSeed = fsSeeds[fi];
+      var fsCs = window.getComputedStyle(fsSeed);
+      if (!fsSeed.isConnected || fsCs.display === 'none' || fsCs.visibility === 'hidden') continue;
+      if (!panelIsFullscreen(fsSeed, z)) continue;
+      var fsTarget = drawerScrollTarget(fsSeed, z) || fsSeed;
+      padFullscreenPanel(fsTarget, px);
+      if (fsKept.indexOf(fsTarget) === -1) fsKept.push(fsTarget);
+    }
+    for (var fj = 0; fj < fsPaddedPanels.length; fj++) {
+      var prevFs = fsPaddedPanels[fj];
+      if (fsKept.indexOf(prevFs) === -1) restoreFsPad(prevFs);
+    }
+    fsPaddedPanels = fsKept;
     var w = window.innerWidth;
     var xs = [w * 0.1, w * 0.5, w * 0.9];
     var ys = [vh - 2, vh - 30, vh - 60, vh - 90];
@@ -4656,6 +4718,21 @@ final class BrowserSession: ObservableObject {
     // top would park them near the top of the screen. Hysteresis
     // (>4px) keeps the buttons still while scrolling. The widest
     // clearance wins (highest bar).
+    // v1.2.96: panel/drawer/sheet web yang terbuka membuat tombol
+    // melayang native (media + DevTools) dan tombol PiP in-page
+    // minggir — mereka menimpa isi panel. Sinyal ke native lewat
+    // payload mjrLiftGeometry yang sama; ke script PiP lewat
+    // window.__mjrPanelOpen (dunia terisolasi yang sama).
+    var panelOpen = extendedPanels.length > 0 || paddedDrawers.length > 0 || fsPaddedPanels.length > 0;
+    if (!panelOpen) {
+      for (var po = 0; po < lifted.length; po++) {
+        if (lifted[po].hasAttribute(LIFT_KIND_SHEET) || lifted[po].hasAttribute(LIFT_KIND_DIALOG)) { panelOpen = true; break; }
+      }
+    }
+    window.__mjrPanelOpen = panelOpen;
+    var panelFlipped = panelOpen !== lastPostedPanelOpen;
+    lastPostedPanelOpen = panelOpen;
+    var clearancePosted = false;
     var clearance = null;
     var pillTop = (typeof window.__mjrPillTop === 'number' && window.__mjrPillTop > 0) ? (window.__mjrPillTop / z) : (vh - px + 20);
     for (var m = 0; m < lifted.length; m++) {
@@ -4682,12 +4759,14 @@ final class BrowserSession: ObservableObject {
       // Report "no bar" explicitly, including on pages that never
       // had one (GitHub): otherwise native never hears anything and
       // the buttons stay at the 100pt pre-report default forever.
-      if (lastPostedClearance !== null || !noBarPosted) { lastPostedClearance = null; noBarPosted = true; postLiftGeometry(null); }
+      if (lastPostedClearance !== null || !noBarPosted) { lastPostedClearance = null; noBarPosted = true; clearancePosted = true; postLiftGeometry(null); }
     } else if (lastPostedClearance === null || Math.abs(clearance - lastPostedClearance) > 4) {
       noBarPosted = false;
       lastPostedClearance = clearance;
+      clearancePosted = true;
       postLiftGeometry(clearance);
     }
+    if (panelFlipped && !clearancePosted) postLiftGeometry(lastPostedClearance);
     // Flush our own mutations synchronously: the observer above
     // watches style/class attributes, so apply()'s own writes would
     // otherwise re-trigger schedule() every 350ms forever. Genuine
@@ -5026,7 +5105,7 @@ final class BrowserSession: ObservableObject {
       }
       function refresh() {
         var v = bestVideo();
-        var show = !!(v && !v.ended && !inPiP(v));
+        var show = !!(v && !v.ended && !inPiP(v) && !window.__mjrPanelOpen);
         if (!show) { if (btn) btn.style.display = 'none'; return; }
         var yt = ytControls();
         if (yt) {
@@ -8558,7 +8637,7 @@ struct BrowserView: View {
             // The row also hides while the chrome is collapsed
             // (scroll down) and returns with it, so a scrolled-down
             // page is fully clean: no pill, no buttons.
-            if !session.chromeCollapsed && ((store.browserSettings.mediaDetectionEnabled && !session.detectedMedia.isEmpty && session.selectedTab?.showsStartPage != true) || (store.browserSettings.showDevToolsButton && session.selectedTab?.showsStartPage != true)) {
+            if !session.chromeCollapsed && !session.selectedTabPanelOpen && ((store.browserSettings.mediaDetectionEnabled && !session.detectedMedia.isEmpty && session.selectedTab?.showsStartPage != true) || (store.browserSettings.showDevToolsButton && session.selectedTab?.showsStartPage != true)) {
                 HStack(spacing: 8) {
                     Spacer()
             // Floating media button: appears automatically when the

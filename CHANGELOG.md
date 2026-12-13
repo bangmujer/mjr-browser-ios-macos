@@ -1,3 +1,7 @@
+## [1.2.96] - 2026-12-13
+
+- Dialog playlist YouTube dirapikan (dari rekaman layar user, dua-duanya dikerjakan): (1) panel fullscreen Mix/playlist kini diberi padding-bottom sebesar chrome + 12 pada scroller-nya saja — geometri panel tetap milik YouTube, tapi baris terbawah bisa di-scroll naik bersih dari pil + tab bar; nilai asli dikembalikan saat panel keluar fullscreen, transisi setengah <-> fullscreen tidak dobel padding. (2) Tombol melayang media/DevTools dan tombol PiP in-page minggir selama panel/drawer/sheet web terbuka (sinyal panelOpen dari lift script lewat mjrLiftGeometry + window.__mjrPanelOpen), kembali saat panel tertutup. BELUM terbukti di perangkat.
+
 ## [1.2.95] - 2026-12-13
 
 - Shadow tepi atas zona pil kini native dan selalu tampil (permintaan user: muncul juga di tengah halaman, bukan hanya di ujung scroll): pita gradien 28pt, gelap 0.2 di tepi zona reservasi memudar ke atas masuk konten, tanpa hit-testing, di semua situs dan kedua keadaan pil. Shadow clearance JS v1.2.93/94 dihapus supaya tidak dobel (lift script kembali persis seperti 1.2.92, 1.929 baris). BELUM terbukti di perangkat.
