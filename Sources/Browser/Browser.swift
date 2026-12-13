@@ -2455,6 +2455,44 @@ final class BrowserSession: ObservableObject {
         }
     }
 
+    private var proxyProbeTask: Task<Void, Never>?
+    private var proxyProbedOnce = false
+
+    /// v1.2.97: status proxy ditulis ke console DevTools tab aktif
+    /// (permintaan user) — hasil uji nyata lewat proxy, bukan
+    /// sekadar "konfigurasi terpasang". Debounce 800ms supaya edit
+    /// host/port per ketikan tidak memicu uji beruntun.
+    func logProxyStatus(enabled: Bool, type: String, host: String, port: Int, once: Bool = false) {
+        if once {
+            if proxyProbedOnce { return }
+            proxyProbedOnce = true
+        }
+        proxyProbeTask?.cancel()
+        let label = "\(type.uppercased() == "SOCKS" ? "SOCKS5" : "HTTP") \(host):\(port)"
+        proxyProbeTask = Task { @MainActor [weak self] in
+            try? await Task.sleep(nanoseconds: 800_000_000)
+            guard let self, !Task.isCancelled, let tabID = self.selectedID else { return }
+            if !enabled {
+                self.appendConsole(tabID: tabID, level: "info", text: "[proxy] Proxy dimatikan — koneksi langsung.", source: "mjr-proxy")
+                return
+            }
+            self.appendConsole(tabID: tabID, level: "info", text: "[proxy] Memeriksa koneksi lewat \(label)…", source: "mjr-proxy")
+            BrowsingProxy.probe(enabled: enabled, type: type, host: host, port: port) { [weak self] outcome in
+                guard let self, let tabID = self.selectedID else { return }
+                switch outcome {
+                case .disabled:
+                    break
+                case .connected(let status, let ms):
+                    self.appendConsole(tabID: tabID, level: "info", text: "[proxy] Terhubung — internet lewat \(label) (HTTP \(status), \(ms) ms).", source: "mjr-proxy")
+                case .reachableOnly(let message):
+                    self.appendConsole(tabID: tabID, level: "warn", text: "[proxy] \(label) terjangkau, tapi internet lewat proxy gagal: \(message)", source: "mjr-proxy")
+                case .unreachable(let message):
+                    self.appendConsole(tabID: tabID, level: "error", text: "[proxy] \(label) tidak terjangkau: \(message)", source: "mjr-proxy")
+                }
+            }
+        }
+    }
+
     func appendNetwork(tabID: UUID, entry: DevNetworkEntry) {
         networkLogs[tabID, default: []].append(entry)
         trimNetworkLog(tabID)
@@ -8725,6 +8763,11 @@ struct BrowserView: View {
         // measured stack height (see refreshBottomInset).
         bottomSafeInset = geo.safeAreaInsets.bottom
         refreshBottomInset()
+        // v1.2.97: sekali per peluncuran, status proxy (kalau aktif)
+        // diuji dan ditulis ke console DevTools.
+        if store.settings.proxyEnabled {
+            session.logProxyStatus(enabled: true, type: store.settings.proxyType, host: store.settings.proxyHost, port: store.settings.proxyPort, once: true)
+        }
         session.onDownloadCaptured = { url, suggestedName in
             let item = store.addItem(urlString: url.absoluteString, fileName: suggestedName)
             capturedNotice = item == nil ? "Link captured, but the URL was rejected." : "Download added: \(item?.fileName ?? url.lastPathComponent)"
@@ -8919,16 +8962,20 @@ struct BrowserView: View {
         // untuk navigasi berikutnya tanpa reload paksa.
         .onChange(of: store.settings.proxyEnabled) { _ in
             BrowsingProxy.applyToDefaultStore(enabled: store.settings.proxyEnabled, type: store.settings.proxyType, host: store.settings.proxyHost, port: store.settings.proxyPort)
+            session.logProxyStatus(enabled: store.settings.proxyEnabled, type: store.settings.proxyType, host: store.settings.proxyHost, port: store.settings.proxyPort)
             if session.selectedTab?.showsStartPage != true { session.reload() }
         }
         .onChange(of: store.settings.proxyType) { _ in
             BrowsingProxy.applyToDefaultStore(enabled: store.settings.proxyEnabled, type: store.settings.proxyType, host: store.settings.proxyHost, port: store.settings.proxyPort)
+            session.logProxyStatus(enabled: store.settings.proxyEnabled, type: store.settings.proxyType, host: store.settings.proxyHost, port: store.settings.proxyPort)
         }
         .onChange(of: store.settings.proxyHost) { _ in
             BrowsingProxy.applyToDefaultStore(enabled: store.settings.proxyEnabled, type: store.settings.proxyType, host: store.settings.proxyHost, port: store.settings.proxyPort)
+            session.logProxyStatus(enabled: store.settings.proxyEnabled, type: store.settings.proxyType, host: store.settings.proxyHost, port: store.settings.proxyPort)
         }
         .onChange(of: store.settings.proxyPort) { _ in
             BrowsingProxy.applyToDefaultStore(enabled: store.settings.proxyEnabled, type: store.settings.proxyType, host: store.settings.proxyHost, port: store.settings.proxyPort)
+            session.logProxyStatus(enabled: store.settings.proxyEnabled, type: store.settings.proxyType, host: store.settings.proxyHost, port: store.settings.proxyPort)
         }
         // Save open tabs when the app backgrounds or the browser
         // closes, so a swipe-out-of-recents restart restores them.

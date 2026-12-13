@@ -1,3 +1,7 @@
+## [1.2.97] - 2026-12-13
+
+- Status proxy kini ditulis ke console DevTools (permintaan user): saat proxy diaktifkan/diubah dan sekali saat browser pertama dibuka dengan proxy aktif, app menguji koneksi nyata lewat proxy (permintaan HTTPS kecil via URLSession ber-proxy) lalu mencatat hasilnya di console tab aktif — "[proxy] Terhubung — internet lewat SOCKS5 127.0.0.1:10800 (HTTP 204, … ms)", atau peringatan/error yang membedakan proxy tidak terjangkau vs proxy hidup tapi internet lewat proxy gagal (cek TCP pembeda). Proxy dimatikan juga dicatat. Uji di-debounce 800ms agar edit host/port tidak memicu uji beruntun. Isi 1.2.96 ikut terbawa. BELUM terbukti di perangkat.
+
 ## [1.2.96] - 2026-12-13
 
 - Dialog playlist YouTube dirapikan (dari rekaman layar user, dua-duanya dikerjakan): (1) panel fullscreen Mix/playlist kini diberi padding-bottom sebesar chrome + 12 pada scroller-nya saja — geometri panel tetap milik YouTube, tapi baris terbawah bisa di-scroll naik bersih dari pil + tab bar; nilai asli dikembalikan saat panel keluar fullscreen, transisi setengah <-> fullscreen tidak dobel padding. (2) Tombol melayang media/DevTools dan tombol PiP in-page minggir selama panel/drawer/sheet web terbuka (sinyal panelOpen dari lift script lewat mjrLiftGeometry + window.__mjrPanelOpen), kembali saat panel tertutup. BELUM terbukti di perangkat.

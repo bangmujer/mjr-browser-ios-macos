@@ -30,6 +30,87 @@ enum BrowsingProxy {
         apply(to: WKWebsiteDataStore.default(), enabled: enabled, type: type, host: host, port: port)
     }
 
+    enum ProbeOutcome {
+        case disabled
+        case connected(status: Int, milliseconds: Int)
+        case reachableOnly(String)
+        case unreachable(String)
+    }
+
+    /// Uji nyata (v1.2.97): permintaan HTTPS kecil LEWAT proxy,
+    /// bukan sekadar konfigurasi terpasang. Kalau gagal, cek TCP
+    /// untuk membedakan proxy mati vs proxy hidup tapi internet
+    /// lewat proxy yang gagal. Completion di main queue.
+    static func probe(enabled: Bool, type: String, host: String, port: Int,
+                      completion: @escaping (ProbeOutcome) -> Void) {
+        guard enabled, !host.isEmpty, (1...65535).contains(port) else {
+            completion(.disabled)
+            return
+        }
+        let config = URLSessionConfiguration.ephemeral
+        var proxy: [AnyHashable: Any] = [:]
+        // Kunci dictionary yang sama dengan DownloadEngine (raw
+        // CFNetwork keys; konstanta kCFNetworkProxies* macOS-only).
+        if type.uppercased() == "SOCKS" {
+            proxy["SOCKSEnable"] = true
+            proxy["SOCKSProxy"] = host
+            proxy["SOCKSPort"] = port
+        } else {
+            proxy["HTTPEnable"] = true
+            proxy["HTTPProxy"] = host
+            proxy["HTTPPort"] = port
+            proxy["HTTPSEnable"] = true
+            proxy["HTTPSProxy"] = host
+            proxy["HTTPSPort"] = port
+        }
+        config.connectionProxyDictionary = proxy
+        config.timeoutIntervalForRequest = 8
+        config.timeoutIntervalForResource = 10
+        let session = URLSession(configuration: config)
+        var request = URLRequest(url: URL(string: "https://www.gstatic.com/generate_204")!)
+        request.cachePolicy = .reloadIgnoringLocalCacheData
+        let started = Date()
+        session.dataTask(with: request) { _, response, error in
+            session.invalidateAndCancel()
+            if let http = response as? HTTPURLResponse, error == nil {
+                let ms = Int(Date().timeIntervalSince(started) * 1000)
+                DispatchQueue.main.async { completion(.connected(status: http.statusCode, milliseconds: ms)) }
+                return
+            }
+            let message = error?.localizedDescription ?? "tidak ada respons"
+            tcpReachable(host: host, port: port) { reachable in
+                DispatchQueue.main.async {
+                    completion(reachable ? .reachableOnly(message) : .unreachable(message))
+                }
+            }
+        }.resume()
+    }
+
+    private static func tcpReachable(host: String, port: Int, completion: @escaping (Bool) -> Void) {
+        guard let nwPort = NWEndpoint.Port(rawValue: UInt16(port)) else { completion(false); return }
+        let connection = NWConnection(host: NWEndpoint.Host(host), port: nwPort, using: .tcp)
+        let lock = NSLock()
+        var finished = false
+        let finish: (Bool) -> Void = { ok in
+            lock.lock()
+            let first = !finished
+            finished = true
+            lock.unlock()
+            guard first else { return }
+            connection.cancel()
+            completion(ok)
+        }
+        connection.stateUpdateHandler = { state in
+            switch state {
+            case .ready: finish(true)
+            case .failed, .cancelled: finish(false)
+            default: break
+            }
+        }
+        connection.start(queue: .global(qos: .utility))
+        DispatchQueue.global(qos: .utility).asyncAfter(deadline: .now() + 5) { finish(false) }
+    }
+
     @available(iOS 17.0, macOS 14.0, *)
     static func configurations(enabled: Bool, type: String, host: String, port: Int) -> [ProxyConfiguration] {
         guard enabled, !host.isEmpty, (1...65535).contains(port),
