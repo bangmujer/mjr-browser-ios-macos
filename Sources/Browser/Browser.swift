@@ -791,6 +791,10 @@ struct BrowserSettings: Codable {
     // Persisted with the rest of the settings, so old saved JSON (without
     // this key) still decodes via the default.
     var siteZoom: [String: Double] = [:]
+    // Atur menu (v1.3.2, gaya Via Customize menu): kunci item yang
+    // disembunyikan user + urutan kustom per seksi menu.
+    var menuHiddenItems: [String] = []
+    var menuItemOrder: [String: [String]] = [:]
     // No-redirect mode: download clicks go straight to the final link,
     // cross-host popups are dropped.
     var noRedirects: Bool = true
@@ -7879,6 +7883,8 @@ struct BrowserView: View {
     // apa-apa (laporan user 2026-12-13).
     @State private var pendingShareURL: URL?
     @State private var shareItem: ShareURLItem?
+    @State private var isCustomizingMenu = false
+    @State private var menuDropTargetKey: String?
 
     // MARK: - Via-style bottom-sheet menu (icon grid, 3 kolom, scroll ke bawah)
 
@@ -7904,6 +7910,12 @@ struct BrowserView: View {
     private struct MenuGridItem: Identifiable {
         let id = UUID()
         let label: String
+        /// Kunci stabil untuk Atur Menu (sembunyi/urutan tersimpan):
+        /// label tanpa tanda aktif; pasangan terjemah/asli satu kunci.
+        var key: String {
+            if label == "Tampilkan halaman asli" { return "Terjemahkan halaman" }
+            return label.replacingOccurrences(of: " ✓", with: "")
+        }
         let systemImage: String
         var isEnabled: Bool = true
         var isDestructive: Bool = false
@@ -8373,14 +8385,61 @@ struct BrowserView: View {
     private var menuSheet: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 22) {
-                ForEach(menuGroups, id: \.0) { title, items in
+                if isCustomizingMenu {
+                    HStack {
+                        Text("Atur menu").font(.title3.weight(.bold))
+                        Spacer()
+                        Button("Reset") { resetMenuCustomization() }
+                            .foregroundStyle(.red)
+                            .padding(.horizontal, 16).padding(.vertical, 8)
+                            .background(Color(.secondarySystemBackground), in: Capsule())
+                        Button { isCustomizingMenu = false } label: {
+                            Image(systemName: "checkmark")
+                                .font(.body.weight(.bold))
+                                .foregroundStyle(.white)
+                                .frame(width: 40, height: 40)
+                                .background(Color.accentColor, in: Circle())
+                        }
+                    }
+                    Text("Tahan dan seret untuk mengatur urutan dalam seksi. Ketuk tanda minus untuk menyembunyikan item.")
+                        .font(.subheadline).foregroundStyle(.secondary)
+                        .frame(maxWidth: .infinity, alignment: .center)
+                        .multilineTextAlignment(.center)
+                }
+                ForEach(visibleMenuGroups, id: \.0) { title, items in
                     VStack(alignment: .leading, spacing: 12) {
                         Text(title)
                             .font(.caption.weight(.semibold))
                             .foregroundStyle(.secondary)
                             .textCase(.uppercase)
                         LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 6), count: 5), spacing: 18) {
-                            ForEach(items) { item in menuGridCell(item) }
+                            ForEach(items) { item in
+                                menuGridCell(item)
+                                    .onDrag {
+                                        NSItemProvider(object: "\(title)|\(item.key)" as NSString)
+                                    }
+                                    .onDrop(of: [UTType.text], delegate: MenuDropDelegate(
+                                        section: title, targetKey: item.key,
+                                        dropTargetKey: $menuDropTargetKey,
+                                        isEnabled: isCustomizingMenu) { draggedSection, draggedKey in
+                                        if draggedSection == title {
+                                            moveMenuItem(section: title, draggedKey: draggedKey, before: item.key)
+                                        }
+                                    })
+                            }
+                        }
+                    }
+                }
+                if isCustomizingMenu, !hiddenMenuItems.isEmpty {
+                    VStack(alignment: .leading, spacing: 12) {
+                        Text("Tersembunyi — ketuk untuk menampilkan")
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(.secondary)
+                            .textCase(.uppercase)
+                        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 6), count: 5), spacing: 18) {
+                            ForEach(hiddenMenuItems) { item in
+                                menuGridCell(item, hiddenPool: true)
+                            }
                         }
                     }
                 }
@@ -8389,10 +8448,15 @@ struct BrowserView: View {
             .padding(.top, 20)
             .padding(.bottom, 24)
         }
+        .onDisappear { isCustomizingMenu = false }
     }
 
-    private func menuGridCell(_ item: MenuGridItem) -> some View {
+    private func menuGridCell(_ item: MenuGridItem, hiddenPool: Bool = false) -> some View {
         Button {
+            if isCustomizingMenu {
+                if hiddenPool { showMenuItem(item) }
+                return
+            }
             if item.keepsSheetOpen {
                 item.action()
             } else {
@@ -8411,11 +8475,24 @@ struct BrowserView: View {
                     .lineLimit(2)
             }
             .frame(maxWidth: .infinity)
+            .overlay(alignment: .topTrailing) {
+                if isCustomizingMenu, item.key != "Atur Menu" {
+                    Button {
+                        if hiddenPool { showMenuItem(item) } else { hideMenuItem(item) }
+                    } label: {
+                        Image(systemName: hiddenPool ? "plus.circle.fill" : "minus.circle.fill")
+                            .font(.title3)
+                            .foregroundStyle(hiddenPool ? Color.green : Color.red)
+                            .background(Color(.systemBackground), in: Circle())
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
         }
         .buttonStyle(.plain)
         .foregroundStyle(item.isDestructive ? .red : (item.isActive ? .blue : .primary))
-        .disabled(!item.isEnabled)
-        .opacity(item.isEnabled ? 1 : 0.4)
+        .disabled(!item.isEnabled && !isCustomizingMenu)
+        .opacity(item.isEnabled || isCustomizingMenu ? (hiddenPool ? 0.55 : 1) : 0.4)
     }
 
     /// Grup menu berdasarkan fungsi, ditampilkan sebagai seksi
@@ -8447,6 +8524,7 @@ struct BrowserView: View {
             MenuGridItem(label: "Tambah favorit", systemImage: "star", isEnabled: !isStart) { addCurrentToBookmarks() },
             MenuGridItem(label: "Mode Desktop", systemImage: "desktopcomputer", isActive: isDesktopUA) { toggleDesktopUA() },
             MenuGridItem(label: "Pengaturan", systemImage: "gearshape") { showingSettingsSheet = true },
+            MenuGridItem(label: "Atur Menu", systemImage: "slider.horizontal.3", keepsSheetOpen: true) { isCustomizingMenu = true },
         ]
 
         // 2. Alat halaman: simpan, cari, baca, dan olah halaman ini.
@@ -8515,9 +8593,71 @@ struct BrowserView: View {
         if store.browserSettings.pictureInPicture {
             site.append(MenuGridItem(label: "Picture in Picture", systemImage: "pip.enter") { enterPictureInPicture() })
         }
-        return [("Umum", general), ("Halaman Ini", tools), ("Alat", alat),
+        let sections: [(String, [MenuGridItem])] = [("Umum", general), ("Halaman Ini", tools), ("Alat", alat),
                 ("Privasi & Keamanan", privasi), ("Navigasi & Tab", navigation),
-                ("Situs Ini", site)].filter { !$0.1.isEmpty }
+                ("Situs Ini", site)]
+        // Atur Menu: urutan kustom per seksi + item tersembunyi
+        // (tetap tampil saat mode atur supaya bisa dimunculkan lagi
+        // dari kolam tersembunyi; di sini disaring dari seksinya).
+        return sections.map { title, items in
+            var ordered = items
+            if let order = store.browserSettings.menuItemOrder[title], !order.isEmpty {
+                let rank = Dictionary(uniqueKeysWithValues: order.enumerated().map { ($0.element, $0.offset) })
+                ordered = items.enumerated().sorted {
+                    (rank[$0.element.key] ?? Int.max, $0.offset) < (rank[$1.element.key] ?? Int.max, $1.offset)
+                }.map { $0.element }
+            }
+            return (title, ordered)
+        }
+    }
+
+    /// Seksi menu yang ditampilkan: item tersembunyi disaring
+    /// (Atur Menu tidak pernah bisa disembunyikan).
+    private var visibleMenuGroups: [(String, [MenuGridItem])] {
+        let hidden = Set(store.browserSettings.menuHiddenItems)
+        return menuGroups.compactMap { title, items in
+            let visible = items.filter { $0.key == "Atur Menu" || !hidden.contains($0.key) }
+            return visible.isEmpty ? nil : (title, visible)
+        }
+    }
+
+    /// Item yang sedang disembunyikan user (kolam mode atur).
+    private var hiddenMenuItems: [MenuGridItem] {
+        let hidden = Set(store.browserSettings.menuHiddenItems)
+        return menuGroups.flatMap { $0.1 }.filter { hidden.contains($0.key) }
+    }
+
+    private func hideMenuItem(_ item: MenuGridItem) {
+        if !store.browserSettings.menuHiddenItems.contains(item.key) {
+            store.browserSettings.menuHiddenItems.append(item.key)
+            store.saveBrowserSettings()
+        }
+    }
+
+    private func showMenuItem(_ item: MenuGridItem) {
+        store.browserSettings.menuHiddenItems.removeAll { $0 == item.key }
+        store.saveBrowserSettings()
+    }
+
+    private func resetMenuCustomization() {
+        store.browserSettings.menuHiddenItems = []
+        store.browserSettings.menuItemOrder = [:]
+        store.saveBrowserSettings()
+    }
+
+    /// Seret-urut dalam satu seksi: pindahkan kunci terseret ke
+    /// posisi target, simpan urutan seksi itu.
+    private func moveMenuItem(section: String, draggedKey: String, before targetKey: String) {
+        guard draggedKey != targetKey,
+              let items = menuGroups.first(where: { $0.0 == section })?.1 else { return }
+        var keys = items.map { $0.key }
+        guard let from = keys.firstIndex(of: draggedKey),
+              let to = keys.firstIndex(of: targetKey) else { return }
+        keys.remove(at: from)
+        keys.insert(draggedKey, at: to)
+        store.browserSettings.menuItemOrder[section] = keys
+        store.saveBrowserSettings()
+    }
     }
 
     private var isNightMode: Bool {
@@ -12375,6 +12515,39 @@ struct TabCardView: View {
                 if wasLast { onSelect() }
             } label: { Label("Tutup tab", systemImage: "xmark") }
         }
+    }
+}
+
+/// Seret-urut item menu dalam satu seksi (Atur Menu v1.3.2):
+/// payload "seksi|kunci"; drop di seksi lain diabaikan pemanggil.
+struct MenuDropDelegate: DropDelegate {
+    var section: String
+    var targetKey: String
+    @Binding var dropTargetKey: String?
+    var isEnabled: Bool
+    var onMove: (String, String) -> Void
+
+    func dropEntered(info: DropInfo) {
+        if isEnabled { dropTargetKey = targetKey }
+    }
+    func dropExited(info: DropInfo) {
+        if dropTargetKey == targetKey { dropTargetKey = nil }
+    }
+    func dropUpdated(info: DropInfo) -> DropProposal? {
+        DropProposal(operation: isEnabled ? .move : .forbidden)
+    }
+    func performDrop(info: DropInfo) -> Bool {
+        dropTargetKey = nil
+        guard isEnabled,
+              let provider = info.itemProviders(for: [UTType.text]).first else { return false }
+        provider.loadObject(ofClass: NSString.self) { object, _ in
+            guard let payload = object as? String,
+                  let sep = payload.firstIndex(of: "|") else { return }
+            let draggedSection = String(payload[..<sep])
+            let draggedKey = String(payload[payload.index(after: sep)...])
+            DispatchQueue.main.async { onMove(draggedSection, draggedKey) }
+        }
+        return true
     }
 }
 

@@ -1,3 +1,7 @@
+## [1.3.2] - 2026-12-13
+
+- Atur Menu gaya Via Customize menu (permintaan user): item "Atur Menu" di seksi Umum membuka mode atur di sheet yang sama — tahan-seret untuk mengatur urutan item dalam seksinya, tanda minus merah untuk menyembunyikan item, kolam "Tersembunyi" di bawah untuk menampilkan lagi (ketuk item/plus hijau), tombol Reset untuk kembali ke bawaan, dan centang biru untuk selesai. Sembunyi/urutan tersimpan di pengaturan browser dan bertahan antar-restart; Atur Menu sendiri tidak bisa disembunyikan. Isi 1.3.1 ikut terbawa. BELUM terbukti di perangkat.
+
 ## [1.3.1] - 2026-12-13
 
 - Item menu Tutup tab, Maju, Riwayat maju, Tab Baru, Muat Ulang, dan Muat Ulang Penuh dihapus dari menu browser (permintaan user — sudah terjangkau dari pil dan overview tab); seksi Navigasi & Tab menyisakan Beranda dan Fokus ke Alamat. Titik-titik halaman di bawah menu yang nyaris tidak terlihat sudah tidak ada lagi sejak menu berkelompok v1.3.0 (digantikan drag indicator sheet). Isi 1.3.0 ikut terbawa. BELUM terbukti di perangkat.
