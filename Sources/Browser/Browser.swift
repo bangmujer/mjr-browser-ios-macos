@@ -6624,6 +6624,7 @@ struct BrowserWebView: UIViewRepresentable {
     @ObservedObject var session: BrowserSession
     var tabID: UUID
     var settings: BrowserSettings
+    var appSettings: AppSettings
     var interfaceStyle: UIUserInterfaceStyle = .unspecified
 
     func makeCoordinator() -> Coordinator { Coordinator(session: session, tabID: tabID) }
@@ -6653,11 +6654,14 @@ struct BrowserWebView: UIViewRepresentable {
             config.websiteDataStore = WKWebsiteDataStore.nonPersistent()
             config.processPool = WKProcessPool()
         }
+        // v1.2.84: nilai proxy dibaca dari appSettings (AppSettings), BUKAN
+        // dari settings (BrowserSettings) — struct itu tidak punya field
+        // proxy, dan pemakaian settings.* di sini menggagalkan build 1.2.83.
         // v1.2.83: browsing proxy — pasang ke store konfigurasi ini SEBELUM
         // WebView dibuat. Tab biasa berbagi store default (dipasang ulang ke
         // store default juga saat setting proxy berubah, lewat onChange di
         // bawah); tab incognito punya store non-persistent-nya sendiri.
-        BrowsingProxy.apply(to: config.websiteDataStore, enabled: settings.proxyEnabled, type: settings.proxyType, host: settings.proxyHost, port: settings.proxyPort)
+        BrowsingProxy.apply(to: config.websiteDataStore, enabled: appSettings.proxyEnabled, type: appSettings.proxyType, host: appSettings.proxyHost, port: appSettings.proxyPort)
         let webView = WKWebView(frame: .zero, configuration: config)
         webView.overrideUserInterfaceStyle = interfaceStyle
         webView.navigationDelegate = context.coordinator
@@ -6732,6 +6736,11 @@ struct BrowserWebView: UIViewRepresentable {
 
     func updateUIView(_ webView: WKWebView, context: Context) {
         session.applyScrollInsets()
+        // v1.2.84: browsing proxy applies live too, so a settings change
+        // reaches every open tab (including incognito's own store) without
+        // recreating its web view; the toggle onChange still reloads.
+        // This assignment is idempotent (it only fills proxyConfigurations).
+        BrowsingProxy.apply(to: webView.configuration.websiteDataStore, enabled: appSettings.proxyEnabled, type: appSettings.proxyType, host: appSettings.proxyHost, port: appSettings.proxyPort)
         // Theme changes reach the page through the web view's own
         // interface style (see BrowserView's theme onChange, which
         // also reloads so the page re-evaluates its color scheme).
@@ -7642,32 +7651,6 @@ struct BrowserView: View {
     @State private var macSidebarPane: MacSidebarPane = .main
     @State private var macGroupFilter: UUID? = nil
 
-    /// The live HTTP error on Mac (v1.1.19 mock): shown as a clean
-    /// system-standard alert sheet instead of the custom card — the
-    /// "429 Too many requests" sheet in the mock. iPhone keeps the card.
-    private var macHTTPError: (title: String, message: String)? {
-        guard MacSupport.isMac,
-              let tab = session.selectedTab,
-              let code = tab.httpErrorCode,
-              tab.showsStartPage != true else { return nil }
-        let info = httpErrorInfo(for: code, language: store.settings.language)
-        return (info.title, info.message)
-    }
-    private var macHTTPAlertLabels: (reload: String, dismiss: String) {
-        let labels = errorUILabels(language: store.settings.language)
-        return (labels.reload, labels.dismiss)
-    }
-    private var macHTTPAlertBinding: Binding<Bool> {
-        Binding(
-            get: { macHTTPError != nil },
-            set: { presented in
-                if !presented, let tab = session.selectedTab {
-                    session.clearHTTPError(for: tab.id)
-                }
-            }
-        )
-    }
-
     /// Floating Chrome (v1.1.20, K): the web page is full-bleed and the
     /// browser chrome floats over it — a pill toolbar at the top center
     /// and the sidebar as a slide-in overlay, summoned by the pill toggle
@@ -7685,8 +7668,8 @@ struct BrowserView: View {
                     } else if let offer = session.autofillOffer {
                         autofillCard(offer)
                     }
-                    if let tab = session.selectedTab, let code = tab.loadErrorCode {
-                        loadErrorSheet(tab: tab, code: code)
+                    if let tab = session.selectedTab, let code = tab.loadErrorCode ?? tab.httpErrorCode {
+                        loadErrorSheet(tab: tab, code: code, isHTTPError: tab.loadErrorCode == nil)
                     }
                 }
                 .padding(.bottom, 10)
@@ -7719,12 +7702,6 @@ struct BrowserView: View {
             }
         }
         .animation(.easeInOut(duration: 0.25), value: macSidebarVisible)
-        .alert(macHTTPError?.title ?? "", isPresented: macHTTPAlertBinding, presenting: macHTTPError) { _ in
-            Button(macHTTPAlertLabels.reload) { session.reload() }
-            Button(macHTTPAlertLabels.dismiss, role: .cancel) {}
-        } message: { info in
-            Text(info.message)
-        }
     }
 
     /// Floating pill toolbar (v1.1.20, K): the same controls as the old
@@ -7737,12 +7714,9 @@ struct BrowserView: View {
     private var macPageLayer: some View {
         ZStack {
             if let tab = session.selectedTab {
-                BrowserWebView(session: session, tabID: tab.id, settings: store.browserSettings, interfaceStyle: BrowserSession.webInterfaceStyle(for: store.settings.themeName))
+                BrowserWebView(session: session, tabID: tab.id, settings: store.browserSettings, appSettings: store.settings, interfaceStyle: BrowserSession.webInterfaceStyle(for: store.settings.themeName))
                     .id(tab.id)
                     .background(GeometryReader { proxy in Color.clear.preference(key: WebViewFrameKey.self, value: proxy.frame(in: .global)) })
-            }
-            if let tab = session.selectedTab, let code = tab.httpErrorCode, tab.showsStartPage != true, !MacSupport.isMac {
-                httpErrorView(tab: tab, code: code)
             }
             if session.selectedTab?.showsStartPage == true {
                 StartPageView(session: session, onOpenShield: { showingAdBlock = true })
@@ -8437,12 +8411,9 @@ struct BrowserView: View {
             Color.clear.ignoresSafeArea()
         ZStack {
             if let tab = session.selectedTab {
-                BrowserWebView(session: session, tabID: tab.id, settings: store.browserSettings, interfaceStyle: BrowserSession.webInterfaceStyle(for: store.settings.themeName))
+                BrowserWebView(session: session, tabID: tab.id, settings: store.browserSettings, appSettings: store.settings, interfaceStyle: BrowserSession.webInterfaceStyle(for: store.settings.themeName))
                     .id(tab.id)
                     .background(GeometryReader { proxy in Color.clear.preference(key: WebViewFrameKey.self, value: proxy.frame(in: .global)) })
-            }
-            if let tab = session.selectedTab, let code = tab.httpErrorCode, tab.showsStartPage != true {
-                httpErrorView(tab: tab, code: code)
             }
             if session.selectedTab?.showsStartPage == true {
                 StartPageView(session: session, onOpenShield: { showingAdBlock = true })
@@ -8544,8 +8515,8 @@ struct BrowserView: View {
             } else if let offer = session.autofillOffer {
                 autofillCard(offer)
             }
-            if let tab = session.selectedTab, let code = tab.loadErrorCode {
-                loadErrorSheet(tab: tab, code: code)
+            if let tab = session.selectedTab, let code = tab.loadErrorCode ?? tab.httpErrorCode {
+                loadErrorSheet(tab: tab, code: code, isHTTPError: tab.loadErrorCode == nil)
             }
             if !addressSuggestions.isEmpty {
                 addressSuggestionList
@@ -9326,7 +9297,7 @@ struct BrowserView: View {
             }
             // A load failure leaves a mark right on the URL itself, so
             // the reason is visible even after the banner is dismissed.
-            if session.selectedTab?.loadErrorCode != nil {
+            if session.selectedTab?.loadErrorCode != nil || session.selectedTab?.httpErrorCode != nil {
                 Image(systemName: "exclamationmark.triangle.fill")
                     .foregroundStyle(.orange)
                     .font(.footnote)
@@ -9891,9 +9862,10 @@ struct BrowserView: View {
     /// sheet over a dimmed page — grabber, warning mark, the
     /// plain-language reason, the address and error code, a
     /// full-width reload, and copy-address + dismiss. It replaces
-    /// the old floating banner; the HTTP-status surface is the
-    /// Opsi F top card (httpErrorView).
-    private func loadErrorSheet(tab: BrowserTabState, code: Int) -> some View {
+    /// the old floating banner. Since v1.2.84 the HTTP-status
+    /// errors (403/404/405/...) use this same sheet (isHTTPError)
+    /// instead of the Opsi F top card, which was removed.
+    private func loadErrorSheet(tab: BrowserTabState, code: Int, isHTTPError: Bool = false) -> some View {
         let language = store.settings.language
         let labels = errorUILabels(language: language)
         let address = tab.host.isEmpty ? tab.urlString : tab.host
@@ -9912,7 +9884,7 @@ struct BrowserView: View {
             Text(labels.bannerTitle)
                 .font(.headline.weight(.semibold))
                 .multilineTextAlignment(.center)
-            Text(loadErrorMessage(code: code, language: language))
+            Text(isHTTPError ? httpErrorInfo(for: code, language: language).message : loadErrorMessage(code: code, language: language))
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
@@ -9950,7 +9922,7 @@ struct BrowserView: View {
                         .frame(maxWidth: .infinity)
                 }
                 .buttonStyle(.bordered)
-                Button { session.clearLoadError(for: tab.id) } label: {
+                Button { isHTTPError ? session.clearHTTPError(for: tab.id) : session.clearLoadError(for: tab.id) } label: {
                     Text(labels.dismiss)
                         .frame(maxWidth: .infinity)
                 }
@@ -10060,61 +10032,6 @@ struct BrowserView: View {
     /// load. Reloading re-checks the status and brings the card
     /// back if the error persists. Applies to every HTTP error
     /// status; only the title/message data changes per code.
-    private func httpErrorView(tab: BrowserTabState, code: Int) -> some View {
-        let language = store.settings.language
-        let labels = errorUILabels(language: language)
-        let info = httpErrorInfo(for: code, language: language)
-        return ZStack(alignment: .top) {
-            Color.black.opacity(0.35)
-                .ignoresSafeArea()
-                .onTapGesture { session.clearHTTPError(for: tab.id) }
-            VStack(spacing: 0) {
-                VStack(alignment: .leading, spacing: 14) {
-                    HStack(alignment: .top, spacing: 16) {
-                        Text("\(code)")
-                            .font(.system(size: 52, weight: .bold, design: .rounded))
-                            .foregroundStyle(Color.mjrAccent)
-                            .monospacedDigit()
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text(info.title)
-                                .font(.headline.weight(.semibold))
-                                .fixedSize(horizontal: false, vertical: true)
-                            Text(info.message)
-                                .font(.subheadline)
-                                .foregroundStyle(Color.mjrMuted)
-                                .fixedSize(horizontal: false, vertical: true)
-                        }
-                    }
-                    HStack(spacing: 12) {
-                        Button { session.reload() } label: {
-                            Label(labels.reload, systemImage: "arrow.clockwise")
-                                .frame(maxWidth: .infinity)
-                        }
-                        .buttonStyle(.borderedProminent)
-                        if tab.canGoBack {
-                            Button { session.goBack() } label: {
-                                Label(labels.back, systemImage: "chevron.left")
-                                    .frame(maxWidth: .infinity)
-                            }
-                            .buttonStyle(.bordered)
-                        }
-                    }
-                    Button(labels.original) { session.clearHTTPError(for: tab.id) }
-                        .font(.subheadline)
-                        .foregroundStyle(Color.mjrAccent)
-                        .frame(maxWidth: .infinity)
-                }
-                .padding(20)
-                .mjrGlassCard(cornerRadius: 20)
-                .shadow(color: .black.opacity(0.15), radius: 20, y: 8)
-                .frame(maxWidth: 560)
-                .padding(.horizontal, 12)
-                .padding(.top, 12)
-                Spacer()
-            }
-        }
-    }
-
     /// Title, message and icon for an HTTP error status, in the
     /// language selected in Settings (id/en/ar/fr/de/ja — the
     /// languages in the picker; anything else falls back to English).

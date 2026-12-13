@@ -1,3 +1,8 @@
+## [1.2.84] - 2026-12-13
+
+- Perbaikan build 1.2.83: nilai proxy dibaca dari AppSettings (struct yang benar) — pemakaian BrowserSettings.* di makeUIView menggagalkan compile Catalyst/Mac. Proxy browsing kini juga diterapkan live di updateUIView untuk semua tab termasuk incognito.
+- Halaman error HTTP (403/404/405/...) kini memakai bottom sheet yang sama dengan error jaringan (grabber, ikon peringatan, alamat + kode error, Muat Ulang, Salin alamat, Tutup) — kartu atas Opsi F dan alert Mac dihapus; pesan per status tetap dari tabel yang sama (6 bahasa); navigasi tetap diizinkan (halaman server di belakang sheet, Tutup = lihat halaman asli) dan login 401 tetap jalan. BELUM terbukti di perangkat.
+
 ## [1.2.83] - 2026-12-13
 
 - Proxy browsing (WKWebView): setting proxy yang sama (Pengaturan → Jaringan) kini juga berlaku untuk tab browser, bukan cuma download — API publik `WKWebsiteDataStore.proxyConfigurations` (iOS 17+), SOCKS5 untuk ByeDPIBg maupun HTTP CONNECT, tanpa VPN/Network Extension dan tanpa API privat. Dipasang ke data store sebelum WebView dibuat; toggle proxy me-reload tab aktif, edit host/port/type berlaku untuk navigasi berikutnya. Toggle mati = direct; proxy tidak terjangkau = halaman gagal dimuat dengan error yang terlihat, tidak dibypass diam-diam. Di iOS 16 ke bawah browsing tetap direct (download via proxy tidak berubah). Target Native Mac tidak punya WKWebView, jadi tidak terdampak. BELUM terbukti di perangkat — uji dengan ByeDPI On di 127.0.0.1:10800 wajib sebelum dipercaya.
