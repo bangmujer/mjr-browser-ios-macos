@@ -8658,7 +8658,6 @@ struct BrowserView: View {
         store.browserSettings.menuItemOrder[section] = keys
         store.saveBrowserSettings()
     }
-    }
 
     private var isNightMode: Bool {
         ["dark", "metro", "breeze", "highContrast", "premiumDark"].contains(store.settings.themeName)

@@ -1,3 +1,7 @@
+## [1.3.6] - 2026-12-13
+
+- Perbaikan compile: kurung kurawal penutup ekstra sisa pemisahan menuGroups/visibleMenuGroups (v1.3.2) dibuang — itulah penyebab build IPA dan DMG v1.3.5 gagal (static func jatuh di luar type + extraneous '}'). Isi 1.3.5 ikut terbawa. BELUM terbukti di perangkat.
+
 ## [1.3.5] - 2026-12-13
 
 - Halaman Tentang ditulis ulang (permintaan user): isinya kini penjelasan fungsi dan fitur aplikasi (peramban, unduhan, AI dan alat lain), tautan ke repositori MJR Browser (github.com/bangmujer/mjr-browser-ios-macos), dan lisensi. Teks batasan dan tautan repositori asli dihapus. Isi 1.3.4 ikut terbawa. BELUM terbukti di perangkat.
