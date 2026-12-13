@@ -4485,7 +4485,7 @@ final class BrowserSession: ObservableObject {
       var page = clearanceShadowPage;
       var h = Math.min(28, eff);
       var offset = Math.max(0, eff - h);
-      var gradient = 'linear-gradient(rgba(0, 0, 0, 0.1), rgba(0, 0, 0, 0))';
+      var gradient = 'linear-gradient(rgba(0, 0, 0, 0.2), rgba(0, 0, 0, 0))';
       var hasPageImage = page.image && page.image !== 'none';
       var image = hasPageImage ? gradient + ', ' + page.image : gradient;
       var size = '100% ' + h + 'px' + (hasPageImage ? ', ' + page.size : '');

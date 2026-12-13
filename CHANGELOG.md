@@ -1,3 +1,7 @@
+## [1.2.94] - 2026-12-13
+
+- Shadow tepi atas clearance dipertebal: alpha gradien 0.1 → 0.2 (probe perangkat membuktikan gradien 1.2.93 terlukis persis seperti dirancang — pos calc(100% - 75px), size 100% 28px, padB 136px — hanya terlalu tipis untuk terlihat). Tinggi tetap 28px, mekanisme tidak berubah. BELUM terbukti di perangkat.
+
 ## [1.2.93] - 2026-12-13
 
 - Shadow lembut di tepi atas zona clearance pil (pilihan user): gradien gelap ke transparan setinggi maks 28px di awal zona, dicat sebagai lapisan background body paling atas oleh lift script; background asli halaman dipertahankan di bawahnya dan dikembalikan persis saat tidak ada pil. Berlaku semua situs.
