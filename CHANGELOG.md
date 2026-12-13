@@ -1,3 +1,7 @@
+## [1.3.8] - 2026-12-13
+
+- Menu browser kembali paging horizontal yang digeser seperti sebelumnya (permintaan user), tetap berkelompok: satu halaman per seksi fungsi dengan judulnya, titik halaman terang di mode gelap dan terang, kolam Tersembunyi jadi halaman terakhir saat Atur Menu. Shadow di atas pil dihapus dan clearance kembali seperti v1.2.89 (permintaan user); tab bar situs tidak diubah sejak 1.2.88/1.2.89. Kotak panel YouTube diturunkan sampai dasar layar supaya area kosongnya menyatu dengan zona clearance di belakang pil. BELUM terbukti di perangkat.
+
 ## [1.3.7] - 2026-12-13
 
 - Perbaikan compile kedua: `selectedID` adalah UUID non-Optional, jadi binding `let tabID = self.selectedID` di dalam guard logProxyStatus (v1.2.97) tidak sah — dipindah jadi statement biasa. Itulah penyebab build IPA/DMG v1.3.6 gagal setelah kurung ekstra beres. Isi 1.3.6 ikut terbawa. BELUM terbukti di perangkat.

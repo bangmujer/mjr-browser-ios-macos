@@ -3751,10 +3751,13 @@ final class BrowserSession: ObservableObject {
     if (br.top >= vh * 0.4) return false;
     if (panelHasFullscreenClass(box)) return false;
     if (isPanelDialog(box)) return false;
-    var pillTop = (typeof window.__mjrPillTop === 'number' && window.__mjrPillTop > 0) ? (window.__mjrPillTop / z) : (vh - px + 20);
     savePanelOriginals(box);
     box.style.top = '0px';
-    box.style.height = Math.max(0, pillTop) + 'px';
+    // v1.3.8 (permintaan user): kotak panel diturunkan sampai dasar
+    // layar supaya area kosongnya menyatu dengan zona clearance di
+    // belakang pil, bukan berhenti di tepi atas pil. Padding bawah
+    // scroller (px+12) tetap menjaga baris terakhir di atas pil.
+    box.style.height = Math.max(0, vh) + 'px';
     box.style.maxHeight = 'none';
     box.setAttribute(PANEL_EXT, '1');
     box.setAttribute(PANEL_SPAN, '1');
@@ -7886,6 +7889,7 @@ struct BrowserView: View {
     @State private var pendingShareURL: URL?
     @State private var shareItem: ShareURLItem?
     @State private var isCustomizingMenu = false
+    @State private var menuPage = 0
     @State private var menuDropTargetKey: String?
 
     // MARK: - Via-style bottom-sheet menu (icon grid, 3 kolom, scroll ke bawah)
@@ -8385,72 +8389,89 @@ struct BrowserView: View {
     /// Navigasi & Tab / Situs Ini) dalam satu sheet yang bisa
     /// di-scroll, grid 5 kolom seperti sebelumnya.
     private var menuSheet: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 22) {
-                if isCustomizingMenu {
-                    HStack {
-                        Text("Atur menu").font(.title3.weight(.bold))
-                        Spacer()
-                        Button("Reset") { resetMenuCustomization() }
-                            .foregroundStyle(.red)
-                            .padding(.horizontal, 16).padding(.vertical, 8)
-                            .background(Color(.secondarySystemBackground), in: Capsule())
-                        Button { isCustomizingMenu = false } label: {
-                            Image(systemName: "checkmark")
-                                .font(.body.weight(.bold))
-                                .foregroundStyle(.white)
-                                .frame(width: 40, height: 40)
-                                .background(Color.accentColor, in: Circle())
-                        }
+        // Paging horizontal: satu halaman per seksi fungsi, digeser
+        // seperti menu lama (permintaan user 2026-12-13 — bukan
+        // daftar vertikal panjang). Titik halaman dibuat terang di
+        // mode gelap dan terang.
+        VStack(spacing: 10) {
+            if isCustomizingMenu {
+                HStack {
+                    Text("Atur menu").font(.title3.weight(.bold))
+                    Spacer()
+                    Button("Reset") { resetMenuCustomization() }
+                        .foregroundStyle(.red)
+                        .padding(.horizontal, 16).padding(.vertical, 8)
+                        .background(Color(.secondarySystemBackground), in: Capsule())
+                    Button { isCustomizingMenu = false } label: {
+                        Image(systemName: "checkmark")
+                            .font(.body.weight(.bold))
+                            .foregroundStyle(.white)
+                            .frame(width: 40, height: 40)
+                            .background(Color.accentColor, in: Circle())
                     }
-                    Text("Tahan dan seret untuk mengatur urutan dalam seksi. Ketuk tanda minus untuk menyembunyikan item.")
-                        .font(.subheadline).foregroundStyle(.secondary)
-                        .frame(maxWidth: .infinity, alignment: .center)
-                        .multilineTextAlignment(.center)
                 }
-                ForEach(visibleMenuGroups, id: \.0) { title, items in
-                    VStack(alignment: .leading, spacing: 12) {
-                        Text(title)
-                            .font(.caption.weight(.semibold))
-                            .foregroundStyle(.secondary)
-                            .textCase(.uppercase)
-                        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 6), count: 5), spacing: 18) {
-                            ForEach(items) { item in
-                                menuGridCell(item)
-                                    .onDrag {
-                                        NSItemProvider(object: "\(title)|\(item.key)" as NSString)
-                                    }
-                                    .onDrop(of: [UTType.text], delegate: MenuDropDelegate(
-                                        section: title, targetKey: item.key,
-                                        dropTargetKey: $menuDropTargetKey,
-                                        isEnabled: isCustomizingMenu) { draggedSection, draggedKey in
-                                        if draggedSection == title {
-                                            moveMenuItem(section: title, draggedKey: draggedKey, before: item.key)
-                                        }
-                                    })
-                            }
-                        }
-                    }
+                .padding(.horizontal, 16)
+                Text("Tahan dan seret untuk mengatur urutan dalam seksi. Ketuk tanda minus untuk menyembunyikan item.")
+                    .font(.subheadline).foregroundStyle(.secondary)
+                    .multilineTextAlignment(.center)
+                    .padding(.horizontal, 16)
+            }
+            TabView(selection: $menuPage) {
+                ForEach(Array(visibleMenuGroups.enumerated()), id: \.offset) { index, group in
+                    menuSectionPage(title: group.0, items: group.1)
+                        .tag(index)
                 }
                 if isCustomizingMenu, !hiddenMenuItems.isEmpty {
-                    VStack(alignment: .leading, spacing: 12) {
-                        Text("Tersembunyi — ketuk untuk menampilkan")
-                            .font(.caption.weight(.semibold))
-                            .foregroundStyle(.secondary)
-                            .textCase(.uppercase)
-                        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 6), count: 5), spacing: 18) {
-                            ForEach(hiddenMenuItems) { item in
-                                menuGridCell(item, hiddenPool: true)
-                            }
-                        }
-                    }
+                    menuSectionPage(title: "Tersembunyi — ketuk untuk menampilkan",
+                                    items: hiddenMenuItems, hiddenPool: true)
+                        .tag(visibleMenuGroups.count)
                 }
             }
-            .padding(.horizontal, 16)
-            .padding(.top, 20)
-            .padding(.bottom, 24)
+            .tabViewStyle(.page(indexDisplayMode: .never))
+            HStack(spacing: 7) {
+                ForEach(0..<menuPageCount, id: \.self) { index in
+                    Circle()
+                        .fill(index == menuPage ? Color.accentColor : Color.primary.opacity(0.35))
+                        .frame(width: 8, height: 8)
+                }
+            }
+            .padding(.bottom, 14)
         }
+        .padding(.top, 18)
+        .onAppear { menuPage = 0 }
         .onDisappear { isCustomizingMenu = false }
+    }
+
+    private var menuPageCount: Int {
+        visibleMenuGroups.count + (isCustomizingMenu && !hiddenMenuItems.isEmpty ? 1 : 0)
+    }
+
+    private func menuSectionPage(title: String, items: [MenuGridItem], hiddenPool: Bool = false) -> some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Text(title)
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(.secondary)
+                .textCase(.uppercase)
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 6), count: 5), spacing: 18) {
+                ForEach(items) { item in
+                    menuGridCell(item, hiddenPool: hiddenPool)
+                        .onDrag {
+                            NSItemProvider(object: "\(title)|\(item.key)" as NSString)
+                        }
+                        .onDrop(of: [UTType.text], delegate: MenuDropDelegate(
+                            section: title, targetKey: item.key,
+                            dropTargetKey: $menuDropTargetKey,
+                            isEnabled: isCustomizingMenu && !hiddenPool) { draggedSection, draggedKey in
+                            if draggedSection == title {
+                                moveMenuItem(section: title, draggedKey: draggedKey, before: item.key)
+                            }
+                        })
+                }
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(.horizontal, 16)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     }
 
     private func menuGridCell(_ item: MenuGridItem, hiddenPool: Bool = false) -> some View {
@@ -8854,15 +8875,6 @@ struct BrowserView: View {
         Rectangle()
             .fill(.bar)
             .frame(height: reservedBottomSpace)
-            .allowsHitTesting(false)
-        // v1.2.95: shadow lembut di tepi atas zona pil, selalu
-        // tampil (permintaan user: muncul juga di tengah halaman,
-        // bukan hanya di ujung scroll). Gradien 28pt, gelap 0.2 di
-        // tepi zona memudar ke atas masuk konten. Menggantikan
-        // shadow clearance JS v1.2.93/94 supaya tidak dobel.
-        LinearGradient(colors: [.clear, .black.opacity(0.2)], startPoint: .top, endPoint: .bottom)
-            .frame(height: 28)
-            .padding(.bottom, reservedBottomSpace)
             .allowsHitTesting(false)
         // Dim the page behind the load-error sheet (Opsi D):
         // tapping outside the sheet dismisses it, like Tutup.
@@ -9505,7 +9517,7 @@ struct BrowserView: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .mjrSheetGlass()
                 .scrollContentBackground(.hidden)
-                .presentationDetents([.medium, .large])
+                .presentationDetents([.height(isCustomizingMenu ? 470 : 380)])
                 .presentationDragIndicator(.visible)
         }
         .sheet(item: $shareItem) { item in
