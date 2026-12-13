@@ -7871,10 +7871,35 @@ struct BrowserView: View {
     @State private var findCount = 0
     @State private var showingReadingList = false
     @State private var showingMenuSheet = false
-    @State private var menuPage = 0
     @State private var showingSettingsSheet = false
+    // v1.3.0: Bagikan lewat sheet SwiftUI. Cara lama (present
+    // UIActivityViewController dari top view controller setelah
+    // delay 0,45 dtk) gagal diam-diam dari menu — sheet menu yang
+    // sedang dismiss membuat present ditolak dan tidak muncul
+    // apa-apa (laporan user 2026-12-13).
+    @State private var pendingShareURL: URL?
+    @State private var shareItem: ShareURLItem?
 
     // MARK: - Via-style bottom-sheet menu (icon grid, 3 kolom, scroll ke bawah)
+
+    private struct ShareURLItem: Identifiable {
+        let id = UUID()
+        let url: URL
+    }
+
+    private struct ActivityView: UIViewControllerRepresentable {
+        let url: URL
+        func makeUIViewController(context: Context) -> UIActivityViewController {
+            let activity = UIActivityViewController(activityItems: [url], applicationActivities: nil)
+            if let popover = activity.popoverPresentationController {
+                popover.sourceView = activity.view
+                popover.sourceRect = CGRect(x: activity.view.bounds.midX, y: activity.view.bounds.midY, width: 1, height: 1)
+                popover.permittedArrowDirections = []
+            }
+            return activity
+        }
+        func updateUIViewController(_ uiViewController: UIActivityViewController, context: Context) {}
+    }
 
     private struct MenuGridItem: Identifiable {
         let id = UUID()
@@ -8341,37 +8366,29 @@ struct BrowserView: View {
         }
     }
 
-    /// Menu 5 kolom x 4 baris per halaman (v1.2.68): semua item dalam
-    /// satu daftar datar (urutan grup dipertahankan), dipotong per 20
-    /// item, digeser ke samping dengan titik-titik halaman seperti
-    /// dulu — bukan scroll ke bawah.
+    /// Menu berkelompok fungsi (v1.3.0, permintaan user): seksi
+    /// berjudul (Umum / Halaman Ini / Alat / Privasi & Keamanan /
+    /// Navigasi & Tab / Situs Ini) dalam satu sheet yang bisa
+    /// di-scroll, grid 5 kolom seperti sebelumnya.
     private var menuSheet: some View {
-        VStack(spacing: 0) {
-            TabView(selection: $menuPage) {
-                ForEach(menuPages.indices, id: \.self) { pageIndex in
-                    LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 6), count: 5), spacing: 18) {
-                        ForEach(menuPages[pageIndex]) { item in menuGridCell(item) }
+        ScrollView {
+            VStack(alignment: .leading, spacing: 22) {
+                ForEach(menuGroups, id: \.0) { title, items in
+                    VStack(alignment: .leading, spacing: 12) {
+                        Text(title)
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(.secondary)
+                            .textCase(.uppercase)
+                        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 6), count: 5), spacing: 18) {
+                            ForEach(items) { item in menuGridCell(item) }
+                        }
                     }
-                    .padding(.horizontal, 10)
-                    // Pin the grid to the top of the page so the paging dots
-                    // get their own band below it instead of sitting on the
-                    // fourth row's labels.
-                    .frame(maxHeight: .infinity, alignment: .top)
-                    .tag(pageIndex)
                 }
             }
-            .tabViewStyle(.page(indexDisplayMode: .always))
-            .frame(height: 340)
-            Button { showingMenuSheet = false } label: {
-                Image(systemName: "chevron.down")
-                    .font(.body.weight(.semibold))
-                    .foregroundStyle(.secondary)
-                    .frame(width: 44, height: 30)
-            }
-            .padding(.bottom, 6)
+            .padding(.horizontal, 16)
+            .padding(.top, 20)
+            .padding(.bottom, 24)
         }
-        .padding(.top, 14)
-        .onAppear { menuPage = 0 }
     }
 
     private func menuGridCell(_ item: MenuGridItem) -> some View {
@@ -8401,24 +8418,11 @@ struct BrowserView: View {
         .opacity(item.isEnabled ? 1 : 0.4)
     }
 
-    /// Halaman menu: semua item dari semua grup diratakan (urutan grup
-    /// dipertahankan), dipotong per 20 (5 kolom x 4 baris). Halaman
-    /// terakhir yang kurang dari 4 sel meminjam sel dari halaman
-    /// sebelumnya supaya tidak tampak kosong.
-    private var menuPages: [[MenuGridItem]] {
-        let flat = menuGroups.flatMap { $0 }
-        var pages: [[MenuGridItem]] = stride(from: 0, to: flat.count, by: 20).map { Array(flat[$0..<min($0 + 20, flat.count)]) }
-        while pages.count > 1, let lastCount = pages.last?.count, lastCount < 4,
-              pages[pages.count - 2].count > 4 {
-            let moved = pages[pages.count - 2].removeLast()
-            pages[pages.count - 1].insert(moved, at: 0)
-        }
-        return pages
-    }
-
-    /// Grup menu berdasarkan fungsi (Via-style). Diratakan menjadi satu
-    /// daftar untuk menuPages — urutan grup dipertahankan.
-    private var menuGroups: [[MenuGridItem]] {
+    /// Grup menu berdasarkan fungsi, ditampilkan sebagai seksi
+    /// berjudul di sheet menu (v1.3.0) supaya mudah dikelola —
+    /// sebelumnya diratakan dan dipotong per halaman sehingga
+    /// batas fungsi tidak terlihat.
+    private var menuGroups: [(String, [MenuGridItem])] {
         let tab = session.selectedTab
         let isStart = tab?.showsStartPage == true
         let host = (tab?.host ?? "").isEmpty ? nil : tab?.host
@@ -8438,7 +8442,7 @@ struct BrowserView: View {
             },
             MenuGridItem(label: "Incognito", systemImage: "eye.slash") { session.newTab(isIncognito: true); capturedNotice = "Tab Incognito baru dibuka." },
             MenuGridItem(label: "Bagikan", systemImage: "square.and.arrow.up", isEnabled: shareURL != nil) {
-                if let url = shareURL { shareURLExternally(url) }
+                if let url = shareURL { shareURLExternally(url, deferUntilMenuDismissed: true) }
             },
             MenuGridItem(label: "Tambah favorit", systemImage: "star", isEnabled: !isStart) { addCurrentToBookmarks() },
             MenuGridItem(label: "Mode Desktop", systemImage: "desktopcomputer", isActive: isDesktopUA) { toggleDesktopUA() },
@@ -8459,27 +8463,34 @@ struct BrowserView: View {
             }
         }
         tools.append(MenuGridItem(label: "Mode Baca", systemImage: "book", isEnabled: !isStart) { openReaderMode() })
+        tools.append(MenuGridItem(label: "Cetak Halaman", systemImage: "printer", isEnabled: !isStart) { session.printCurrentPage() })
+
+        // 3. Alat: olah/unduh/analisis halaman dan media.
+        var alat: [MenuGridItem] = []
         if store.browserSettings.showDevToolsButton {
-            tools.append(MenuGridItem(label: "DevTools", systemImage: "chevron.left.forwardslash.chevron.right") { showingDevTools = true })
+            alat.append(MenuGridItem(label: "DevTools", systemImage: "chevron.left.forwardslash.chevron.right") { showingDevTools = true })
         }
-        tools.append(MenuGridItem(label: "Minta AI", systemImage: "sparkles") { openAI() })
-        tools.append(MenuGridItem(label: "Cari video & media", systemImage: "play.rectangle.on.rectangle") { session.findMedia() })
-        tools.append(MenuGridItem(label: "Unduh Source Web", systemImage: "curlybraces", isEnabled: !isStart) { session.startSourceDownload() })
-        tools.append(MenuGridItem(label: "Rekam Forensik", systemImage: "magnifyingglass.circle", isEnabled: !isStart) { showingForensics = true })
-        tools.append(MenuGridItem(label: "Tangkap Semua", systemImage: "square.and.arrow.down.on.square", isEnabled: !isStart) { showingCaptureAll = true })
-        tools.append(MenuGridItem(label: "Unduh Semua Gambar", systemImage: "photo.on.rectangle", isEnabled: !isStart) { downloadAllImages() })
-        tools.append(MenuGridItem(label: "Screenshot Halaman", systemImage: "camera.viewfinder", isEnabled: !isStart) { capturePage() })
-        tools.append(MenuGridItem(label: "Ekspor Sesi", systemImage: "person.crop.circle.badge.checkmark", isEnabled: !isStart) { exportSession() })
-        tools.append(MenuGridItem(label: "Lihat Source", systemImage: "doc.text", isEnabled: !isStart) { showingViewSource = true })
-        tools.append(MenuGridItem(label: "Terabox", systemImage: "icloud.and.arrow.down") {
+        alat.append(MenuGridItem(label: "Minta AI", systemImage: "sparkles") { openAI() })
+        alat.append(MenuGridItem(label: "Cari video & media", systemImage: "play.rectangle.on.rectangle") { session.findMedia() })
+        alat.append(MenuGridItem(label: "Unduh Source Web", systemImage: "curlybraces", isEnabled: !isStart) { session.startSourceDownload() })
+        alat.append(MenuGridItem(label: "Rekam Forensik", systemImage: "magnifyingglass.circle", isEnabled: !isStart) { showingForensics = true })
+        alat.append(MenuGridItem(label: "Tangkap Semua", systemImage: "square.and.arrow.down.on.square", isEnabled: !isStart) { showingCaptureAll = true })
+        alat.append(MenuGridItem(label: "Unduh Semua Gambar", systemImage: "photo.on.rectangle", isEnabled: !isStart) { downloadAllImages() })
+        alat.append(MenuGridItem(label: "Screenshot Halaman", systemImage: "camera.viewfinder", isEnabled: !isStart) { capturePage() })
+        alat.append(MenuGridItem(label: "Ekspor Sesi", systemImage: "person.crop.circle.badge.checkmark", isEnabled: !isStart) { exportSession() })
+        alat.append(MenuGridItem(label: "Lihat Source", systemImage: "doc.text", isEnabled: !isStart) { showingViewSource = true })
+        alat.append(MenuGridItem(label: "Terabox", systemImage: "icloud.and.arrow.down") {
             teraboxPrefillURL = session.selectedTab?.urlString ?? ""
             showingTerabox = true
         })
-        tools.append(MenuGridItem(label: "AdBlock & ekstensi", systemImage: "shield") { showingAdBlock = true })
-        tools.append(MenuGridItem(label: "Kata Sandi", systemImage: "key.fill") { showingPasswords = true })
-        tools.append(MenuGridItem(label: "Hapus Data…", systemImage: "trash") { showingClearData = true })
+        // 4. Privasi & keamanan.
+        let privasi: [MenuGridItem] = [
+            MenuGridItem(label: "AdBlock & ekstensi", systemImage: "shield") { showingAdBlock = true },
+            MenuGridItem(label: "Kata Sandi", systemImage: "key.fill") { showingPasswords = true },
+            MenuGridItem(label: "Hapus Data…", systemImage: "trash") { showingClearData = true },
+        ]
 
-        // 3. Navigasi & tab.
+        // 5. Navigasi & tab.
         let navigation: [MenuGridItem] = [
             MenuGridItem(label: "Beranda", systemImage: "house") { session.resetTab(session.selectedID) },
             MenuGridItem(label: "Tab Baru", systemImage: "plus") { session.newTab() },
@@ -8493,7 +8504,7 @@ struct BrowserView: View {
             },
         ]
 
-        // 4. Situs ini: per-site toggles, zoom, PiP, dan cetak.
+        // 6. Situs ini: per-site toggles, zoom, dan PiP.
         var site: [MenuGridItem] = []
         if let host {
             let frozen = hostMatches(host, in: store.browserSettings.freezeTimerHosts)
@@ -8509,9 +8520,9 @@ struct BrowserView: View {
         if store.browserSettings.pictureInPicture {
             site.append(MenuGridItem(label: "Picture in Picture", systemImage: "pip.enter") { enterPictureInPicture() })
         }
-        site.append(MenuGridItem(label: "Cetak Halaman", systemImage: "printer", isEnabled: !isStart) { session.printCurrentPage() })
-
-        return [general, tools, navigation, site]
+        return [("Umum", general), ("Halaman Ini", tools), ("Alat", alat),
+                ("Privasi & Keamanan", privasi), ("Navigasi & Tab", navigation),
+                ("Situs Ini", site)].filter { !$0.1.isEmpty }
     }
 
     private var isNightMode: Bool {
@@ -8591,31 +8602,23 @@ struct BrowserView: View {
         addressFocused = true
     }
 
-    private func shareURLExternally(_ url: URL) {
-        // The menu sheet is still dismissing when this runs; presenting
-        // from its view controller fails silently, so wait until it is
-        // gone and resolve the top controller then.
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.45) {
-            guard let top = self.mjrTopViewController() else { return }
-            let activity = UIActivityViewController(activityItems: [url], applicationActivities: nil)
-            if let popover = activity.popoverPresentationController,
-               let window = UIApplication.shared.connectedScenes
-                .compactMap({ $0 as? UIWindowScene })
-                .flatMap({ $0.windows })
-                .first(where: { $0.isKeyWindow }) {
-                popover.sourceView = window
-                popover.sourceRect = CGRect(x: window.bounds.midX, y: window.bounds.midY, width: 1, height: 1)
-                popover.permittedArrowDirections = []
-            }
-            top.present(activity, animated: true)
+    private func shareURLExternally(_ url: URL, deferUntilMenuDismissed: Bool = false) {
+        if deferUntilMenuDismissed {
+            // Sheet menu sedang dismiss: present sekarang akan
+            // ditolak diam-diam. Titipkan URL-nya; onDismiss sheet
+            // menu yang mempresentasikan share sheet-nya.
+            pendingShareURL = url
+            // Jaring pengaman kalau onDismiss tidak terpanggil.
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) { presentPendingShare() }
+        } else {
+            shareItem = ShareURLItem(url: url)
         }
     }
 
-    private func mjrTopViewController() -> UIViewController? {
-        guard let scene = UIApplication.shared.connectedScenes.first as? UIWindowScene,
-              var top = scene.windows.first(where: { $0.isKeyWindow })?.rootViewController else { return nil }
-        while let presented = top.presentedViewController { top = presented }
-        return top
+    private func presentPendingShare() {
+        guard let url = pendingShareURL else { return }
+        pendingShareURL = nil
+        shareItem = ShareURLItem(url: url)
     }
 
     /// Keyboard shortcuts kept from the old overflow Menu (Cmd+T/R/L/F/D/W/]/P and zoom).
@@ -9361,13 +9364,16 @@ struct BrowserView: View {
         // Sheets + keyboard shortcuts live on the HStack (not on the
         // menu button) so they survive the collapse: unmounting the
         // button would dismiss an open sheet and drop the shortcuts.
-        .sheet(isPresented: $showingMenuSheet) {
+        .sheet(isPresented: $showingMenuSheet, onDismiss: { presentPendingShare() }) {
             menuSheet
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .mjrSheetGlass()
                 .scrollContentBackground(.hidden)
-                .presentationDetents([.height(240)])
-                .presentationDragIndicator(.hidden)
+                .presentationDetents([.medium, .large])
+                .presentationDragIndicator(.visible)
+        }
+        .sheet(item: $shareItem) { item in
+            ActivityView(url: item.url)
         }
         .sheet(isPresented: $showingSettingsSheet) {
             SettingsView(showsDoneButton: true)
