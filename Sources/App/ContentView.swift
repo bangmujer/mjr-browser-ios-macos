@@ -570,14 +570,7 @@ struct DownloadRowView: View {
     var item: DownloadItem
     var body: some View {
         HStack(alignment: .top, spacing: 12) {
-            ZStack {
-                RoundedRectangle(cornerRadius: 12)
-                    .fill(item.category.mjrTint.opacity(0.16))
-                    .frame(width: 44, height: 44)
-                Image(systemName: item.category.systemImage)
-                    .foregroundStyle(item.category.mjrTint)
-                    .font(.system(size: 18, weight: .semibold))
-            }
+            PackageIconView(item: item)
             VStack(alignment: .leading, spacing: 6) {
                 HStack {
                     Text(item.fileName).lineLimit(1).font(.headline)

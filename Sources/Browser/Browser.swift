@@ -4407,10 +4407,20 @@ final class BrowserSession: ObservableObject {
     try {
       var body = document.body;
       if (!body) return;
-      // v1.2.91: clearance pil dihilangkan untuk SEMUA situs atas
-      // pilihan user — konten mengalir sampai tepi bawah dan lewat
-      // di bawah pil/tab bar. Padding dikembalikan ke nilai asli
-      // halaman (menghapus sisa pad dari versi sebelumnya bila ada).
+      if (!(z > 0)) z = 1;
+      var pillTop = window.__mjrPillTop;
+      var eff = 0;
+      if (typeof pillTop === 'number' && pillTop > 0) {
+        eff = Math.max(0, (window.innerHeight - (pillTop / z)) + 12);
+      } else {
+        // v1.2.5: pill top tidak pernah ditanam native di perangkat
+        // (BODY-PAD di log: pillTop=0, chromeBottom=120) sehingga
+        // cabang di atas selalu 0 dan padding tidak pernah ditambah.
+        // Fallback = rumus liftEff: chromeBottom + 38, margin 24px
+        // yang sama di atas pil (pillTop = vh - px - 14).
+        var cb = window.__mjrChromeBottom || 0;
+        eff = Math.max(0, cb + 38);
+      }
       var origAttr = body.getAttribute(BODY_PAD_ATTR);
       var orig = 0;
       if (origAttr === null) {
@@ -4420,8 +4430,9 @@ final class BrowserSession: ObservableObject {
       } else {
         orig = parseFloat(origAttr) || 0;
       }
+      var want = orig + eff;
       var cur = parseFloat(body.style.paddingBottom) || 0;
-      if (Math.abs(cur - orig) > 0.5) body.style.paddingBottom = orig + 'px';
+      if (Math.abs(cur - want) > 0.5) body.style.paddingBottom = want + 'px';
     } catch (e) {}
   }
   // Bar yang posisi terangkatnya tertutup panel/lembar opak (mis.

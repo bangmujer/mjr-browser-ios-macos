@@ -1,3 +1,8 @@
+## [1.2.92] - 2026-12-13
+
+- Clearance pil dikembalikan persis seperti v1.2.89 atas koreksi user (penghapusan clearance di 1.2.90/1.2.91 dibatalkan; probe perangkat membuktikan strip putih yang tersisa di YouTube adalah bawaan halaman — background html putih + padding ytm-app 56px + safe-area 33px — bukan dari lift script).
+- Baris unduhan menampilkan logo aplikasi dari paketnya untuk unduhan selesai berformat IPA/APK/EXE (PackageIcon): IPA dari Payload/*.app (Info.plist CFBundleIconFiles, fallback AppIcon/Icon), APK dari res/mipmap|drawable launcher/icon terbesar, EXE dari resource PE RT_GROUP_ICON/RT_ICON (PNG atau DIB 24/32bpp). Hasil di-cache per file; kegagalan jatuh ke ikon kategori generik. Batas yang disadari: ikon yang hanya ada di Assets.car (IPA) atau adaptive-icon XML (APK) tidak terbaca; DMG/MSI belum didukung. BELUM terbukti di perangkat.
+
 ## [1.2.91] - 2026-12-13
 
 - Clearance pil (body padding-bottom dari lift script) dihilangkan untuk SEMUA situs atas pilihan user (menggantikan cakupan khusus web inspeksi di 1.2.90 yang belum sempat terinstall) — konten mengalir sampai tepi bawah dan lewat di bawah pil/tab bar di semua web; bar yang terangkat tetap di atas pil. Padding dikembalikan ke nilai asli halaman. BELUM terbukti di perangkat.
