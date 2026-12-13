@@ -573,6 +573,13 @@ struct BrowserExtension: Identifiable, Codable, Equatable {
             builtin: true
         ),
         BrowserExtension(
+            name: "Tema Inspeksi Liquid Glass",
+            source: BrowserExtension.inspectionThemeSource(),
+            enabled: true,
+            matches: ["*://10.128.4.218/*", "*://100.76.131.107/*"],
+            builtin: true
+        ),
+        BrowserExtension(
             name: "Sembunyikan Iklan Feed",
             source: BrowserExtension.feedAdHiderSource(),
             enabled: true,
@@ -3248,7 +3255,7 @@ final class BrowserSession: ObservableObject {
   // scrollHeight == clientHeight) tidak bisa di-scroll, jadi repo paling
   // bawah (top 692-724) duduk di belakang chrome (120px) dan tidak bisa
   // diklik. Solusinya bukan geser panelnya, melainkan beri padding-bottom
-  // pada area scroll-nya sebesar tinggi chrome + 24: scrollHeight
+  // pada area scroll-nya sebesar tinggi chrome + 12: scrollHeight
   // bertambah, drawer jadi bisa di-scroll sampai konten terakhir naik ke
   // atas chrome. Header tetap di tempat.
   // v1.2.36: sebuah panel hanya boleh digeser margin-top-nya kalau
@@ -3348,7 +3355,7 @@ final class BrowserSession: ObservableObject {
   function padDrawer(el, px, z) {
     var target = drawerScrollTarget(el, z);
     if (!target) return 0;
-    var pad = Math.max(0, px + 24);
+    var pad = Math.max(0, px + 12);
     if (!target.hasAttribute(ORIG_PAD_BOTTOM)) target.setAttribute(ORIG_PAD_BOTTOM, target.style.paddingBottom || '');
     target.style.paddingBottom = pad + 'px';
     target.setAttribute(DRAWER_PAD_TARGET, '1');
@@ -3561,7 +3568,7 @@ final class BrowserSession: ObservableObject {
     if (pos === 'fixed' || pos === 'absolute') el.style.bottom = '0px';
     el.style.height = Math.max(0, vh - top) + 'px';
     el.style.maxHeight = 'none';
-    if (withPad !== false) el.style.paddingBottom = Math.max(0, px + 24) + 'px';
+    if (withPad !== false) el.style.paddingBottom = Math.max(0, px + 12) + 'px';
     el.setAttribute(PANEL_EXT, '1');
   }
   // v1.2.42: panel panjang YouTube (Mix/playlist) yang sudah
@@ -4058,12 +4065,12 @@ final class BrowserSession: ObservableObject {
     return tr.top;
   }
   // Effective lift for a bar/sheet: the bar's visible content ends
-  // 24px above the pill top, derived from the REAL pill top planted
+  // 12px above the pill top, derived from the REAL pill top planted
   // by native (window.__mjrPillTop) instead of the overlap-derived
   // px, which reads ~14px low (the bottom safe-area inset) — the old
   // px+16 formula left only ~2px of margin and label bottoms grazed
   // the pill (v1.0.58 on-device report). The fallback keeps the same
-  // 24px effective margin when the pill top has not landed yet on a
+  // 12px effective margin when the pill top has not landed yet on a
   // fresh document.
   // Visual-viewport compensation: while iOS rubber-banding shifts
   // the visual viewport, fixed bottom bars ride with it even though
@@ -4103,7 +4110,7 @@ final class BrowserSession: ObservableObject {
   function liftEff(px, dead, z) {
     var vh = window.innerHeight;
     if (typeof window.__mjrPillTop === 'number' && window.__mjrPillTop > 0) {
-      return Math.max(0, (vh - (window.__mjrPillTop / z)) - dead + 24);
+      return Math.max(0, (vh - (window.__mjrPillTop / z)) - dead + 12);
     }
     return Math.max(0, px + 38 - dead);
   }
@@ -4176,7 +4183,7 @@ final class BrowserSession: ObservableObject {
     }
     var vh = window.innerHeight;
     var target;
-    if (typeof window.__mjrPillTop === 'number' && window.__mjrPillTop > 0) target = (window.__mjrPillTop / z) - 24;
+    if (typeof window.__mjrPillTop === 'number' && window.__mjrPillTop > 0) target = (window.__mjrPillTop / z) - 12;
     else target = vh - px - 38;
     var delta = rCur.bottom - target;
     // cssRect membagi rect dengan z, bottom mentah tidak: kalikan
@@ -4333,7 +4340,7 @@ final class BrowserSession: ObservableObject {
       var pillTop = window.__mjrPillTop;
       var eff = 0;
       if (typeof pillTop === 'number' && pillTop > 0) {
-        eff = Math.max(0, (window.innerHeight - (pillTop / z)) + 24);
+        eff = Math.max(0, (window.innerHeight - (pillTop / z)) + 12);
       } else {
         // v1.2.5: pill top tidak pernah ditanam native di perangkat
         // (BODY-PAD di log: pillTop=0, chromeBottom=120) sehingga
@@ -4417,7 +4424,7 @@ final class BrowserSession: ObservableObject {
     // bawah rect ke target; eff boleh negatif (tarik-turun) dan
     // zona target tetap diuji tutupan.
     var target;
-    if (typeof window.__mjrPillTop === 'number' && window.__mjrPillTop > 0) target = (window.__mjrPillTop / z) - 24;
+    if (typeof window.__mjrPillTop === 'number' && window.__mjrPillTop > 0) target = (window.__mjrPillTop / z) - 12;
     else target = window.innerHeight - px - 38;
     var eff = r0.bottom - target;
     el.style.setProperty('translate', savedTr);

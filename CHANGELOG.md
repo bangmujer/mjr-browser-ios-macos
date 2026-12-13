@@ -1,3 +1,8 @@
+## [1.2.87] - 2026-12-13
+
+- Tema web inspeksi (Liquid Glass v2.7.2) kini builtin di aplikasi: muncul di daftar Extensions sebagai "Tema Inspeksi Liquid Glass" (on/off saja, aktif default, hanya host 10.128.4.218 dan 100.76.131.107). Tanpa pemaksaan bahasa sama sekali — bahasa tetap diatur toggle bawaan aplikasi web; tema hanya menerjemahkan string keras saat aplikasi sendiri berbahasa Inggris. Salinan userscript manual v2.7.2 yang dulu dipasang sendiri sebaiknya dimatikan supaya tidak ganda (guard bawaan mencegah jalan dua kali). BELUM terbukti di perangkat.
+- Margin lift diturunkan 24px menjadi 12px atas permintaan pengguna (coba): tab bar/navbar web kini mendarat 12px di atas ujung pil (dulu 24px) di semua situs, di state pil kecil maupun pil besar; padding bawah konten/drawer/panel menyesuaikan angka yang sama. Perilaku lift lain tidak berubah; restorasi fungsi pin tetap pekerjaan lift yang dipegang pengguna. BELUM terbukti di perangkat.
+
 ## [1.2.86] - 2026-12-13
 
 - Hilangkan "Script error." berulang di console: tiga helper lift script yang dipanggil tapi definisinya hilang sejak revert v1.2.66 (`scanLostBars`, `rememberLostBar`, `applyPinTransformIfChanged`) kini dijaga dengan `typeof ... === 'function'` di ketujuh call site-nya — pemanggilan yang kosong dilewati diam-diam, tidak lagi melempar ReferenceError dari userscript (yang disensor WebKit menjadi "Script error." tanpa detail). Perilaku lift tidak berubah: pemindaian normal tetap jalan; restorasi fungsi pin yang benar tetap menjadi pekerjaan lift yang dipegang pengguna. BELUM terbukti di perangkat.

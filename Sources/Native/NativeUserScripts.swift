@@ -17,12 +17,13 @@ import Foundation
 // deteksi login (butuh port WebForensics/PasswordStore + UI-nya),
 // script khusus iOS (bottom-bar lift, pinch-zoom), dan script khusus
 // halaman (Terabox/Google AI Overview — butuh port JS-nya dari Browser.swift).
-// PARITAS BUILTIN YANG DISENGAJA (audit v1.2.46 minor 14): dari lima
+// PARITAS BUILTIN YANG DISENGAJA (audit v1.2.46 minor 14): dari enam
 // builtin iOS (Hide cookie banners, Remove full-screen overlays,
-// Gallery Unlock, Auto Normal, Hide Feed Ads), target native hanya
-// punya timer bypass + Auto Normal sebagai literal. Tiga lainnya
-// tidak di-port — userscript native hanya berasal dari file .js di
-// folder pengguna. Kesenjangan ini disengaja, bukan kelalaian.
+// Gallery Unlock, Auto Normal, Hide Feed Ads, Tema Inspeksi Liquid
+// Glass), target native hanya punya timer bypass + Auto Normal
+// sebagai literal. Empat lainnya tidak di-port — userscript native
+// hanya berasal dari file .js di folder pengguna. Kesenjangan ini
+// disengaja, bukan kelalaian.
 @MainActor
 final class NativeUserScripts: ObservableObject {
     static let shared = NativeUserScripts()

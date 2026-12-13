@@ -468,6 +468,17 @@ final class DownloadStore: ObservableObject {
             decoded.builtinSeedVersion = 23
             seeded = true
         }
+        // Tema Inspeksi Liquid Glass (v1.2.87): new builtin - append
+        // to saved settings that predate it. A copy deleted by the
+        // user stays deleted: this block only runs once per install.
+        if decoded.builtinSeedVersion < 24,
+           let builtin = BrowserExtension.builtins.first(where: { $0.name == "Tema Inspeksi Liquid Glass" }) {
+            if !decoded.extensions.contains(where: { $0.name == builtin.name }) {
+                decoded.extensions.append(builtin)
+            }
+            decoded.builtinSeedVersion = 24
+            seeded = true
+        }
         // Start-page split (v1.0.55): the single "Saran" section becomes
         // three — Terakhir Dikunjungi, Sering Dikunjungi, Rekomendasi —
         // keeping its position and visibility.
