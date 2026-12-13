@@ -1,3 +1,7 @@
+## [1.2.91] - 2026-12-13
+
+- Clearance pil (body padding-bottom dari lift script) dihilangkan untuk SEMUA situs atas pilihan user (menggantikan cakupan khusus web inspeksi di 1.2.90 yang belum sempat terinstall) — konten mengalir sampai tepi bawah dan lewat di bawah pil/tab bar di semua web; bar yang terangkat tetap di atas pil. Padding dikembalikan ke nilai asli halaman. BELUM terbukti di perangkat.
+
 ## [1.2.90] - 2026-12-13
 
 - Web inspeksi saja: clearance pil (body padding-bottom dari lift script, ~103px) dihilangkan atas pilihan user — konten mengalir sampai tepi bawah dan lewat di bawah pil/tab bar; kartu terakhir di ujung scroll akan tertutup pil/tab bar di bagiannya. Web lain tidak berubah. BELUM terbukti di perangkat.
