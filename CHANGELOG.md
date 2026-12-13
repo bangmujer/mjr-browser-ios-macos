@@ -1,3 +1,7 @@
+## [1.3.16] - 2026-12-14
+
+- Sheet menu diturunkan sedikit supaya tidak terlalu panjang: tinggi 380 menjadi 330 pt (mode Atur Menu 470 menjadi 420 pt), halaman paling penuh hanya 3 baris grid sehingga ruang kosong di bawahnya hilang. Isi v1.3.15 (Laporan Privasi Activity Rings + jalur cepat sfile.co episode-scoped) ikut terbawa; run CI v1.3.15 dibatalkan atas keputusan Ruslim sebelum Catalyst/Native selesai, jadi verifikasi hijau dan uji perangkat berlaku untuk v1.3.16 ini.
+
 ## [1.3.15] - 2026-12-14
 
 - Laporan Privasi didesain ulang gaya Activity Rings (Opsi 7, pilihan Ruslim): tiga cincin konsentris — pelacak & iklan diblokir, situs dengan blokir, situs dikunjungi — dengan pilihan periode 7 hari / 30 hari / sepanjang waktu, angka dan cincin menganimasi spring saat sheet dibuka dan saat periode diganti. Isi cincin adalah proporsi nilai periode terhadap total sepanjang waktu (tanpa target karangan); daftar pelacak/situs kini per periode dari bucket harian yang sama, baris memakai favicon dan bar proporsional penuh, penjelasan metode pindah jadi catatan kaki. Warna token dinamis MJR sehingga light dan dark mode mengikuti sistem di iOS dan Catalyst. Snapshot BlockStats diperluas (30 hari + per-periode) tanpa mengubah format simpan.
