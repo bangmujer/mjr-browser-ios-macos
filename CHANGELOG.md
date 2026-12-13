@@ -1,3 +1,7 @@
+## [1.3.3] - 2026-12-13
+
+- Kartu Debrid di tab Perkakas kini selebar penuh seperti Remote Control (permintaan user) — sebelumnya setengah lebar dan judulnya terpotong jadi "De…" karena badge jumlah key. Isi 1.3.2 ikut terbawa. BELUM terbukti di perangkat.
+
 ## [1.3.2] - 2026-12-13
 
 - Atur Menu gaya Via Customize menu (permintaan user): item "Atur Menu" di seksi Umum membuka mode atur di sheet yang sama — tahan-seret untuk mengatur urutan item dalam seksinya, tanda minus merah untuk menyembunyikan item, kolam "Tersembunyi" di bawah untuk menampilkan lagi (ketuk item/plus hijau), tombol Reset untuk kembali ke bawaan, dan centang biru untuk selesai. Sembunyi/urutan tersimpan di pengaturan browser dan bertahan antar-restart; Atur Menu sendiri tidak bisa disembunyikan. Isi 1.3.1 ikut terbawa. BELUM terbukti di perangkat.

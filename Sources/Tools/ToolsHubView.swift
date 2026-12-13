@@ -253,7 +253,7 @@ struct ToolsHubView: View {
             HubCard(icon: "play.circle.fill", iconText: nil, accent: .red, title: "YouTube", subtitle: "Unduh video dari link YouTube", pill: nil, pillTint: .mjrAccent, fullWidth: false, destination: nil, sheet: .youtube, disabled: false),
             HubCard(icon: "m.circle.fill", iconText: nil, accent: .mjrAccent2, title: "MEGA", subtitle: "Unduh file & folder dari link MEGA", pill: nil, pillTint: .mjrAccent, fullWidth: false, destination: nil, sheet: .mega, disabled: false),
             HubCard(icon: "magnet.fill", iconText: nil, accent: .mjrWarning, title: "Add Torrent", subtitle: "Metadata torrent & peer download", pill: "Beta", pillTint: .mjrWarning, fullWidth: false, destination: nil, sheet: .torrent, disabled: false),
-            HubCard(icon: "key.fill", iconText: nil, accent: .mjrSuccess, title: "Debrid", subtitle: "Akses premium & link debrid", pill: "\(storedDebrid)/5 Key", pillTint: .mjrSuccess, fullWidth: false, destination: .settings(.debrid), sheet: nil, disabled: false),
+            HubCard(icon: "key.fill", iconText: nil, accent: .mjrSuccess, title: "Debrid", subtitle: "Akses premium & link debrid", pill: "\(storedDebrid)/5 Key", pillTint: .mjrSuccess, fullWidth: true, destination: .settings(.debrid), sheet: nil, disabled: false),
             HubCard(icon: "wifi", iconText: nil, accent: .mjrAccent2, title: "Remote Control", subtitle: remoteOn ? "Aktif — \(store.remoteAddress ?? "")" : "Kontrol unduhan via jaringan lokal • Atur di Pengaturan", pill: remoteOn ? "Aktif" : "Mati", pillTint: remoteOn ? .mjrSuccess : .mjrMuted, fullWidth: true, destination: .settings(.remote), sheet: nil, disabled: false),
         ]
     }
