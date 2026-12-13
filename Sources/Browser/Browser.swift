@@ -2912,6 +2912,8 @@ final class BrowserSession: ObservableObject {
   var ORIG_LEFT = 'data-mjr-orig-left';
   var ORIG_RIGHT = 'data-mjr-orig-right';
   var ORIG_WIDTH = 'data-mjr-orig-width';
+  var ORIG_BAR_PADB = 'data-mjr-orig-bar-padb';
+  var ORIG_BAR_PADB_CSS = 'data-mjr-orig-bar-padb-css';
   var lifted = [];
   var lostBarSigs = [];
   var paddedDrawers = [];
@@ -2919,6 +2921,8 @@ final class BrowserSession: ObservableObject {
   var lastApply = 0;
   var hadBar = false;
   var probe = null;
+  var safeProbe = null;
+  var safeInsetCache = { w: 0, h: 0, v: 0 };
   // Per-pass memo for contentGeometry (audit M8): one descendant
   // scan per bar per apply() pass instead of 2-3. Cleared at the
   // start and end of every apply() so no stale geometry survives
@@ -4002,6 +4006,11 @@ final class BrowserSession: ObservableObject {
     for (var i = 0; i < cleared.length; i++) restoreBgOne(cleared[i]);
     if (el.hasAttribute(ORIG_BG)) restoreBgOne(el);
     restoreGlass(el);
+    if (el.hasAttribute(ORIG_BAR_PADB)) {
+      el.style.paddingBottom = el.getAttribute(ORIG_BAR_PADB) || '';
+      el.removeAttribute(ORIG_BAR_PADB);
+      el.removeAttribute(ORIG_BAR_PADB_CSS);
+    }
     // Pivot items last: their saved background is the true original
     // (possibly via ORIG_BG), so it must win over the bg restore.
     var pivoted = el.querySelectorAll('[' + ORIG_PIVOT + ']');
@@ -4135,6 +4144,67 @@ final class BrowserSession: ObservableObject {
   // dengan applyTransformIfChanged yang tanpa prioritas). Berbagi
   // APPLIED_TRANSFORM_ATTR: string yang sama berarti nilai yang
   // sama, prioritas tidak mengubah hasil render-nya.
+  // Safe-area inset bawah perangkat, diukur seperti probe zoom:
+  // div 0x0 dengan padding-bottom env(safe-area-inset-bottom).
+  // Di-cache per ukuran viewport; rotasi/resize mengukur ulang.
+  function safeAreaBottom() {
+    try {
+      var w = window.innerWidth, h = window.innerHeight;
+      if (safeInsetCache.w === w && safeInsetCache.h === h) return safeInsetCache.v;
+      if (!document.body) return 0;
+      if (!safeProbe || !safeProbe.isConnected) {
+        safeProbe = document.createElement('div');
+        safeProbe.id = '__mjrSafeProbe';
+        safeProbe.style.position = 'fixed';
+        safeProbe.style.left = '0';
+        safeProbe.style.bottom = '0';
+        safeProbe.style.width = '0';
+        safeProbe.style.height = '0';
+        safeProbe.style.paddingBottom = 'env(safe-area-inset-bottom)';
+        safeProbe.style.visibility = 'hidden';
+        safeProbe.style.pointerEvents = 'none';
+        safeProbe.style.zIndex = '-1';
+        document.body.appendChild(safeProbe);
+      }
+      var v = parseFloat(window.getComputedStyle(safeProbe).paddingBottom) || 0;
+      safeInsetCache = { w: w, h: h, v: v };
+      return v;
+    } catch (e) {}
+    return 0;
+  }
+  // Kompensasi padding bawah safe-area pada bar yang diangkat
+  // (diagnosis perangkat 2026-12-13: ytm-pivot-bar-renderer padB
+  // 33px = safe-area inset 33px, item 56px menempel di atas bar —
+  // ruang 33px di bawah ikon adalah padding mati begitu bar duduk
+  // di atas pil, yang sudah menempati zona safe-area). Kurangi
+  // padding-bottom terhitung sebesar inset, sisakan padding desain
+  // di atas inset; ditegaskan tiap pass seperti pin (SPA bisa
+  // menulis ulang inline style). Nilai asal disimpan dua macam:
+  // inline semula (untuk restore) dan terhitung saat kompensasi
+  // pertama (untuk want yang stabil antar-pass). Bukan untuk
+  // dialog/sheet: panel mengatur padding-nya sendiri.
+  function compensateBarSafePad(el) {
+    try {
+      if (el.hasAttribute(LIFT_KIND_DIALOG) || el.hasAttribute(LIFT_KIND_SHEET)) return;
+      var safe = safeAreaBottom();
+      if (safe <= 0.5) {
+        if (el.hasAttribute(ORIG_BAR_PADB)) {
+          el.style.paddingBottom = el.getAttribute(ORIG_BAR_PADB) || '';
+          el.removeAttribute(ORIG_BAR_PADB);
+          el.removeAttribute(ORIG_BAR_PADB_CSS);
+        }
+        return;
+      }
+      if (!el.hasAttribute(ORIG_BAR_PADB)) {
+        el.setAttribute(ORIG_BAR_PADB, el.style.paddingBottom || '');
+        el.setAttribute(ORIG_BAR_PADB_CSS, String(parseFloat(window.getComputedStyle(el).paddingBottom) || 0));
+      }
+      var origCss = parseFloat(el.getAttribute(ORIG_BAR_PADB_CSS) || '0') || 0;
+      var want = Math.max(0, origCss - safe);
+      var padB = parseFloat(window.getComputedStyle(el).paddingBottom) || 0;
+      if (Math.abs(padB - want) > 0.5) el.style.paddingBottom = want + 'px';
+    } catch (e) {}
+  }
   function lift(el, px, z) {
     if (!el.hasAttribute(ORIG_BOTTOM)) el.setAttribute(ORIG_BOTTOM, el.style.bottom || '');
     if (!el.hasAttribute(ORIG_TRANSFORM)) el.setAttribute(ORIG_TRANSFORM, el.style.transform || '');
@@ -4161,6 +4231,7 @@ final class BrowserSession: ObservableObject {
     // and returning early would leave the page's rewrite in place.
     clearBarBackground(el, z);
     stylePivotItems(el);
+    compensateBarSafePad(el);
     // Pin yang sedang dipakai browser untuk `bottom` (px mentah).
     // Bar yang belum pernah dipin membaca bottom stylesheet-nya
     // (0 untuk bottom:0); bar top-anchored membaca 'auto' -> pakai

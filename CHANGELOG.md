@@ -1,3 +1,7 @@
+## [1.2.88] - 2026-12-13
+
+- Tinggi navbar web yang diangkat: padding bawah safe-area pada bar yang diangkat kini dikompensasi sebesar inset terukur, supaya bar tidak membawa ruang kosong home indicator di dalam badannya (diagnosis perangkat: `ytm-pivot-bar-renderer` padB 33px = inset 33px, item 56px menempel di atas bar — bar 89px dengan 33px ruang mati di bawah ikon). Bar menyusut ke tinggi kontennya dan ikon menengah; padding desain di atas inset dipertahankan, dan nilai inline semula dikembalikan saat bar dilepas. Berlaku umum untuk semua situs. BELUM terbukti di perangkat.
+
 ## [1.2.87] - 2026-12-13
 
 - Tema web inspeksi (Liquid Glass v2.7.2) kini builtin di aplikasi: muncul di daftar Extensions sebagai "Tema Inspeksi Liquid Glass" (on/off saja, aktif default, hanya host 10.128.4.218 dan 100.76.131.107). Tanpa pemaksaan bahasa sama sekali — bahasa tetap diatur toggle bawaan aplikasi web; tema hanya menerjemahkan string keras saat aplikasi sendiri berbahasa Inggris. Salinan userscript manual v2.7.2 yang dulu dipasang sendiri sebaiknya dimatikan supaya tidak ganda (guard bawaan mencegah jalan dua kali). BELUM terbukti di perangkat.
