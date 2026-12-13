@@ -1,3 +1,7 @@
+## [1.3.1] - 2026-12-13
+
+- Item menu Tutup tab, Maju, Riwayat maju, Tab Baru, Muat Ulang, dan Muat Ulang Penuh dihapus dari menu browser (permintaan user — sudah terjangkau dari pil dan overview tab); seksi Navigasi & Tab menyisakan Beranda dan Fokus ke Alamat. Titik-titik halaman di bawah menu yang nyaris tidak terlihat sudah tidak ada lagi sejak menu berkelompok v1.3.0 (digantikan drag indicator sheet). Isi 1.3.0 ikut terbawa. BELUM terbukti di perangkat.
+
 ## [1.3.0] - 2026-12-13
 
 - Menu browser kini ditampilkan berkelompok sesuai fungsi (permintaan user): seksi berjudul Umum, Halaman Ini, Alat, Privasi & Keamanan, Navigasi & Tab, dan Situs Ini dalam satu sheet yang bisa di-scroll (detent medium/large), menggantikan paging 5x4 yang meratakan semua grup sehingga batas fungsi tidak terlihat. Cetak Halaman pindah ke Halaman Ini; AdBlock & ekstensi/Kata Sandi/Hapus Data jadi seksi Privasi & Keamanan sendiri.

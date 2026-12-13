@@ -8490,18 +8490,13 @@ struct BrowserView: View {
             MenuGridItem(label: "Hapus Data…", systemImage: "trash") { showingClearData = true },
         ]
 
-        // 5. Navigasi & tab.
+        // 5. Navigasi & tab. (v1.3.1: Tab Baru/Maju/Riwayat maju/
+        // Muat Ulang/Muat Ulang Penuh/Tutup tab dihapus dari menu
+        // atas permintaan user — sudah terjangkau dari pil dan
+        // overview tab.)
         let navigation: [MenuGridItem] = [
             MenuGridItem(label: "Beranda", systemImage: "house") { session.resetTab(session.selectedID) },
-            MenuGridItem(label: "Tab Baru", systemImage: "plus") { session.newTab() },
-            MenuGridItem(label: "Maju", systemImage: "chevron.right", isEnabled: tab?.canGoForward == true) { session.goForward() },
-            MenuGridItem(label: "Riwayat maju", systemImage: "list.bullet", isEnabled: tab?.canGoForward == true) { showingForwardHistory = true },
             MenuGridItem(label: "Fokus ke Alamat", systemImage: "magnifyingglass.circle") { focusAddressBar() },
-            MenuGridItem(label: "Muat Ulang", systemImage: "arrow.clockwise", isEnabled: !isStart) { session.reload() },
-            MenuGridItem(label: "Muat Ulang Penuh", systemImage: "arrow.clockwise.circle", isEnabled: !isStart) { session.hardReload() },
-            MenuGridItem(label: "Tutup tab", systemImage: "xmark", isDestructive: true) {
-                if let id = tab?.id { session.closeTab(id) }
-            },
         ]
 
         // 6. Situs ini: per-site toggles, zoom, dan PiP.
