@@ -261,7 +261,8 @@ final class NativeUserScripts: ObservableObject {
     /// kebenaran tetap file iOS itu (edit timer-resolver.js di sana, cek
     /// node, regenerate, lalu salin ulang ke sini). Satu-satunya yang
     /// diubah dari aslinya: signature (mode jadi String) dan dua
-    /// interpolasi Swift.
+    /// interpolasi Swift. v1.3.14: jalur cepat sfile.co disamakan
+    /// dari file iOS.
     static func timerBypassSource(mode: String, autoGetLink: Bool) -> String {
         return #"""
         (function () {
@@ -273,6 +274,14 @@ final class NativeUserScripts: ObservableObject {
           var MDN_AUTO_GET_LINK = \#(autoGetLink); // true = auto-klik tombol Get Link (default false)
           var RESOLVER_ON = MDN_TIMER_MODE === 'resolver' || MDN_TIMER_MODE === 'both';
           var VIRTUAL_ON = MDN_TIMER_MODE === 'virtualClock' || MDN_TIMER_MODE === 'both';
+          // v1.3.14: jalur cepat khusus sfile.co — script "Skip Timer
+          // Sfile.co Auto Download" dari Ruslim digabung ke bypass yang
+          // ada. Di domain ini timer situs dilumpuhkan sejak halaman
+          // dimuat, tanpa menunggu arming episode. Tetap hanya hidup
+          // kalau master toggle Lewati Timer nyala (script ini hanya
+          // di-inject saat toggle on); klik otomatis tetap mengikuti
+          // toggle "Otomatis klik Get Link" (default mati).
+          var IS_SFILE = /(^|\.)sfile\.co$/i.test(location.hostname);
           var SPEED = 50;
           var ARM_WINDOW = 30000;
           var SERVER_WAIT_CAP = 15000;
@@ -380,7 +389,15 @@ final class NativeUserScripts: ObservableObject {
               if (window.__mjrTimerFrozen) return 0;
               var args = Array.prototype.slice.call(arguments, 2);
               var d = Number(delay) || 0;
-              if (!isArmed()) { /* native */ }
+              if (IS_SFILE) {
+                // v1.3.14: lumpuhkan timer sfile seperti script Ruslim,
+                // tapi tetap asinkron lewat timer native (callback
+                // sinkron bikin retry setTimeout jadi rekursi) dan
+                // interval dipangkas ke 25 ms, bukan dimatikan, supaya
+                // countdown berbasis counter tetap berdetak sampai habis.
+                d = isInterval ? Math.min(d, 25) : 0;
+              }
+              else if (!isArmed()) { /* native */ }
               else if (RESOLVER_ON && !VIRTUAL_ON) { d = resolverScale(d, isInterval); }
               else { d = scaleDelay(d); }
               return native.apply(window, [fn, d].concat(args));
@@ -479,7 +496,10 @@ final class NativeUserScripts: ObservableObject {
               if (gatedEls.indexOf(el2) === -1) continue;
               try { if (!document.documentElement.contains(el2)) continue; } catch (e) {}
               var text2 = (el2.innerText || el2.value || el2.getAttribute('aria-label') || '').trim();
-              if (!DOWNLOAD_RE.test(text2)) continue;
+              // v1.3.14: di sfile tombol yang sempat terkunci boleh
+              // diklik walau teksnya masih "Tunggu ..." (sudah terbuka);
+              // tetap hanya kalau toggle auto-klik dihidupkan.
+              if (!DOWNLOAD_RE.test(text2) && !IS_SFILE) continue;
               if (!isClickableVisible(el2)) continue;
               var score2 = 1;
               var idCls2 = ((el2.id || '') + ' ' + (el2.className && el2.className.baseVal !== undefined ? el2.className.baseVal : (el2.className || ''))).toLowerCase();
@@ -623,7 +643,10 @@ final class NativeUserScripts: ObservableObject {
               for (var i = 0; i < els.length; i++) {
                 var el = els[i];
                 var text = (el.innerText || el.value || el.getAttribute('aria-label') || '');
-                if (!DOWNLOAD_RE.test(text)) continue;
+                // v1.3.14: elemen "Tunggu n detik" sfile adalah target
+                // buka kunci walau teksnya tidak memuat kata download.
+                var sfileWait = IS_SFILE && /tunggu/i.test(text) && COUNT_RE.test(text);
+                if (!DOWNLOAD_RE.test(text) && !sfileWait) continue;
                 // v1.3.12: kunci gaya sfile — pointer-events:none +
                 // cursor-not-allowed, countdown ditulis di tombolnya
                 // sendiri. Tanpa ini episode tidak pernah ter-arm:
@@ -632,7 +655,7 @@ final class NativeUserScripts: ObservableObject {
                 if (!gated) {
                   try { gated = window.getComputedStyle(el).pointerEvents === 'none'; } catch (e) {}
                 }
-                if (!gated) continue;
+                if (!gated && !sfileWait) continue;
                 var near = nearbyText(el);
                 if (!(COUNT_RE.test(text) || COUNT_RE.test(near) || WAIT_RE.test(text) || WAIT_RE.test(near) || /\(\d{1,3}\)\s*$/.test(text.trim()) || scopedCountdown)) continue;
                 gatedSeen = true;
@@ -682,6 +705,10 @@ final class NativeUserScripts: ObservableObject {
               if (episodeDone) tryClickGetLink(now);
             } catch (e) {}
           }
+          // v1.3.14: di sfile.co episode langsung di-arm sejak script
+          // jalan (jam virtual ikut balapan untuk countdown berbasis
+          // deadline), tanpa menunggu tap/scan pertama.
+          if (IS_SFILE) armEpisode(null);
           nativeSetInterval(scan, 500);
           nativeSetInterval(pollGetLink, 900);
           var observer = new MutationObserver(function () {
