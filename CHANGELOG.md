@@ -1,3 +1,7 @@
+## [1.3.14] - 2026-12-14
+
+- Lewati Timer: script "Skip Timer Sfile.co Auto Download" dari Ruslim digabung ke bypass yang ada sebagai jalur cepat khusus sfile.co — di domain itu timer situs dilumpuhkan sejak halaman dimuat (setTimeout jalan seketika, setInterval dipangkas 25 ms, episode langsung di-arm) dan elemen "Tunggu … detik" dibuka kuncinya, tanpa menunggu deteksi arming umum. Tetap hanya hidup kalau master toggle Lewati Timer nyala; klik otomatis tetap mengikuti toggle "Otomatis klik Get Link" (default mati). Selector `a:contains(...)` dari script asli tidak ikut dibawa (bukan CSS valid, querySelector melempar error) dan timer-nya tetap asinkron lewat timer native supaya tidak rekursi. Kembaran native disamakan, JS lolos node --check. BELUM terbukti di perangkat. Isi 1.3.13 ikut terbawa.
+
 ## [1.3.13] - 2026-12-13
 
 - Lewati Timer diperluas dari audit pola situs timer lain (permintaan user): kata "tunggu" saja kini dihitung teks menunggu, atribut disabled pada elemen <a> dihitung terkunci, dan hitung mundur berupa angka dalam kurung di teks tombol terkunci ("Download (10)") ikut meng-arm. Syarat tombol unduh terkunci tetap wajib, jadi teks artikel tetap tidak meng-arm. Kembaran native disamakan, JS lolos node --check. Isi 1.3.12 ikut terbawa.

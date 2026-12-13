@@ -73,6 +73,7 @@ A WKWebView browser with a Safari-style floating glass navbar (back / address pi
 ### Timer Bypass (stable, with limits)
 
 - Menu in AdBlock & Extensions / Settings with three modes (Virtual Clock 50×, Aggressive Resolver, Both) to speed up countdowns on download pages. Flow: tap Download Now → the timer is skipped → tap the Get Link button that appears yourself; the auto-tap of Get Link is off by default and can be turned on.
+- sfile.co gets a dedicated fast path (merged from the user's own Skip Timer script): on that domain the site's timers are neutralised from page load and the "Tunggu … detik" button is unlocked, still gated by the master toggle; auto-tap still follows the Get Link toggle.
 - Timers enforced server-side and human verification (e.g. Cloudflare) cannot be bypassed.
 
 ### Download Capture and Media Finder (stable)
