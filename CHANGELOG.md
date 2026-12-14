@@ -1,3 +1,7 @@
+## [1.3.36] - 2026-12-15
+
+- Fix build v1.3.35: atribut @ViewBuilder ganda di wallpaper halaman awal dihapus (error Catalyst arm64 + IPA).
+
 ## [1.3.35] - 2026-12-15
 
 - Halaman awal setara Safari/Windows: seksi Tab Perangkat Lain + Unduhan Terakhir, wallpaper gradien bisa dipilih di Edit (Polos/Aurora/Senja/Samudra/Mono, persisten), incognito bersih tanpa seksi data pribadi.
