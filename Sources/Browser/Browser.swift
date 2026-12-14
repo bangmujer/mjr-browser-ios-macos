@@ -1889,7 +1889,7 @@ final class BrowserSession: ObservableObject {
     /// above the lifted web navbar when one is up, the fixed 100pt
     /// above the pill when the page has no navbar.
     func floatingButtonsClearance() -> CGFloat {
-        max(12, liftedBarClearances[selectedID] ?? 100)
+        max(12, liftedBarClearances[selectedID] ?? 12)
     }
 
     // MARK: Per-site zoom + print
@@ -9021,10 +9021,11 @@ struct BrowserView: View {
             // the buttons already had above the pill. The wrapper
             // only exists while a button shows, so hidden buttons
             // add no dead space.
-            // The row also hides while the chrome is collapsed
-            // (scroll down) and returns with it, so a scrolled-down
-            // page is fully clean: no pill, no buttons.
-            if !session.chromeCollapsed && !session.selectedTabPanelOpen && ((store.browserSettings.mediaDetectionEnabled && !session.detectedMedia.isEmpty && session.selectedTab?.showsStartPage != true) || (store.browserSettings.showDevToolsButton && session.selectedTab?.showsStartPage != true)) {
+            // v1.3.22 (permintaan user): tombol mengikuti pil —
+            // pil besar maupun pil kecil saat chrome menciut,
+            // tombol tetap tepat di atasnya (tidak lagi sembunyi
+            // saat collapsed, tidak lagi melayang 100pt).
+            if !session.selectedTabPanelOpen && ((store.browserSettings.mediaDetectionEnabled && !session.detectedMedia.isEmpty && session.selectedTab?.showsStartPage != true) || (store.browserSettings.showDevToolsButton && session.selectedTab?.showsStartPage != true)) {
                 HStack(spacing: 8) {
                     Spacer()
             // Floating media button: appears automatically when the

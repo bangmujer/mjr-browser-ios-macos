@@ -1,3 +1,7 @@
+## [1.3.22] - 2026-12-14
+
+- Tombol melayang media + DevTools mengikuti pil: selalu tepat di atas pil besar, dan saat pil menciut jadi pil kecil (scroll) tombol ikut turun tepat di atas pil kecil — tidak lagi sembunyi saat collapsed dan tidak lagi melayang jauh (default clearance 100pt dihapus; clearance bar web yang terangkat tetap dihormati supaya tombol tidak menimpa navbar web).
+
 ## [1.3.21] - 2026-12-14
 
 - Khusus YouTube: tab bar YouTube (pivot bar) kembali terangkat di atas pil besar setelah dialog Mix disentuh/ditutup. Sebelumnya veto tutupan panel/scrim yang tertinggal membuat pivot bar jatuh tertimpa di bawah pil dan tidak naik lagi; sekarang veto itu hanya berlaku selama dialog Mix benar-benar terbuka.
