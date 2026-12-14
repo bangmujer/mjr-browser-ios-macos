@@ -1,3 +1,7 @@
+## [1.3.27] - 2026-12-14
+
+- Bayangan putih lembut di atas clearance bawah: gradien putih 36pt memudar ke atas di atas zona pil, menyatu halus dengan halaman.
+
 ## [1.3.26] - 2026-12-14
 
 - Menu browser: indikator titik halaman diturunkan ke paling bawah sheet dan judul seksi di atas grid tidak kepotong lagi (detent 285 -> 305pt, Atur Menu 375 -> 385pt, padding atas/bawah dikecilkan).
