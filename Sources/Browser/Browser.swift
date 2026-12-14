@@ -9775,7 +9775,13 @@ struct BrowserView: View {
     // Tinggi pil diambil dari pengukuran bingkai saat menciut;
     // fallback 44pt sebelum pengukuran pertama.
     private var reservedBottomSpace: CGFloat {
-        (collapsedChromeHeight > 0 ? collapsedChromeHeight : 44) + 6
+        // v1.3.23 (khusus YouTube): dialog Mix terbuka -> reservasi
+        // zona pil dihapus, web view memanjang sampai tepi bawah
+        // fisik supaya panel menyatu di belakang pil besar (sebelumnya
+        // panel berhenti di atas zona reservasi dan menyisakan strip
+        // abu-abu yang tidak menyatu dengan clearance bawah).
+        if session.selectedTabYTMixOpen { return 0 }
+        return (collapsedChromeHeight > 0 ? collapsedChromeHeight : 44) + 6
     }
 
     private func refreshBottomInset() {
