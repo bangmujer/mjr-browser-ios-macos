@@ -1,3 +1,8 @@
+## [1.3.26] - 2026-12-14
+
+- Menu browser: indikator titik halaman diturunkan ke paling bawah sheet dan judul seksi di atas grid tidak kepotong lagi (detent 285 -> 305pt, Atur Menu 375 -> 385pt, padding atas/bawah dikecilkan).
+- Khusus panel Mix YouTube: panel sedang diturunkan (tinggi maks 60dvh, tidak menutupi video), panel panjang full memanjang lebih ke bawah sampai pas layar (padding bawah daftar 76 -> 64px).
+
 ## [1.3.25] - 2026-12-14
 
 - Khusus panel dialog Mix YouTube: dirapikan supaya tidak belang-belang — panel nempel dasar layar, latar panel/scroller/container disamakan, padding bawah daftar dikecilkan jadi cukup untuk pil besar (area kosong putih di bawah baris terakhir hilang), dan transisi pil/reservasi saat dialog buka-tutup dianimasikan spring.
