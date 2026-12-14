@@ -109,6 +109,34 @@ jobs:
           lipo -info "build/dmg/$APP_NAME/Contents/MacOS/MJR Browser"
           hdiutil create -volname "MJR Browser" -srcfolder build/dmg -ov -format UDZO build/MJRBrowser.dmg
           ls -lh build/
+      - name: Smoke test + screenshot (runner macOS)
+        run: |
+          APP=$(find build/dmg -maxdepth 1 -name "*.app" | head -n 1)
+          echo "Smoke: $APP"
+          mkdir -p mac-screenshots
+          open "$APP" || { echo "error: app gagal launch" >&2; exit 1; }
+          sleep 12
+          if ! pgrep -f "MJR Browser" >/dev/null; then
+            echo "error: proses app mati dalam 12 detik (crash saat launch)" >&2
+            ls -lt ~/Library/Logs/DiagnosticReports/ 2>/dev/null | head -5 || true
+            cat ~/Library/Logs/DiagnosticReports/*MJR* 2>/dev/null | head -80 || true
+            exit 1
+          fi
+          echo "Proses hidup, ambil screenshot halaman awal"
+          screencapture -x mac-screenshots/01-start-page.png || echo "warning: screencapture gagal"
+          osascript -e 'tell application "System Events" to tell process "MJR Browser" to set frontmost to true' || true
+          sleep 2
+          screencapture -x mac-screenshots/02-frontmost.png || true
+          ls -lh mac-screenshots/
+          osascript -e 'tell application "MJR Browser" to quit' || pkill -f "MJR Browser" || true
+      - name: Upload screenshot Mac
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: mac-screenshots
+          path: mac-screenshots
+          retention-days: 30
+          if-no-files-found: ignore
       - name: Upload DMG
         uses: actions/upload-artifact@v4
         with:
