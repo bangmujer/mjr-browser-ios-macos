@@ -1,3 +1,7 @@
+## [1.3.21] - 2026-12-14
+
+- Khusus YouTube: tab bar YouTube (pivot bar) kembali terangkat di atas pil besar setelah dialog Mix disentuh/ditutup. Sebelumnya veto tutupan panel/scrim yang tertinggal membuat pivot bar jatuh tertimpa di bawah pil dan tidak naik lagi; sekarang veto itu hanya berlaku selama dialog Mix benar-benar terbuka.
+
 ## [1.3.20] - 2026-12-14
 
 - Khusus YouTube: saat dialog Mix/playlist terbuka, tab bar aplikasi otomatis sembunyi dan pil besar turun ke clearance bawah (6pt dari tepi bawah); dialog ditutup, tab bar kembali. Sinyal panel dari lift script (ytMixOpen) diteruskan ke ContentView lewat store. Overlay debug v1.3.18 dicabut — panel terkonfirmasi bekerja di perangkat.
