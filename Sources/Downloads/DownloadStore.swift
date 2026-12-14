@@ -529,6 +529,11 @@ final class DownloadStore: ObservableObject {
             decoded.skipTimersDefaultApplied = true
             seeded = true
         }
+        // Seksi halaman awal baru (v1.3.35) ditambahkan ke setelan lama.
+        for section in StartPageSectionConfig.defaults
+        where !decoded.startPageSections.contains(where: { $0.id == section.id }) {
+            decoded.startPageSections.append(section)
+        }
         browserSettings = decoded
         if seeded { saveBrowserSettings() }
     }
