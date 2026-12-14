@@ -4962,7 +4962,7 @@ final class BrowserSession: ObservableObject {
     if (isYouTubeHost()) {
       try {
         var ytSeed = document.querySelector('ytm-engagement-panel');
-        if (ytSeed && ytSeed.querySelector('ytm-playlist-panel-renderer')) {
+        if (ytSeed) { // v1.3.29: semua panel YouTube (Mix + deskripsi), bukan playlist saja
           var ytCs = window.getComputedStyle(ytSeed);
           var ytRect = ytSeed.getBoundingClientRect();
           ytMixOpen = ytCs.display !== 'none' && ytCs.visibility !== 'hidden' && ytRect.height > 80 && ytRect.bottom > vh * 0.5;
