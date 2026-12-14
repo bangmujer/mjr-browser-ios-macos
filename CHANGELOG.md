@@ -1,3 +1,7 @@
+## [1.3.25] - 2026-12-14
+
+- Khusus panel dialog Mix YouTube: dirapikan supaya tidak belang-belang — panel nempel dasar layar, latar panel/scroller/container disamakan, padding bawah daftar dikecilkan jadi cukup untuk pil besar (area kosong putih di bawah baris terakhir hilang), dan transisi pil/reservasi saat dialog buka-tutup dianimasikan spring.
+
 ## [1.3.24] - 2026-12-14
 
 - Sheet menu browser diturunkan lagi: tinggi detent 330 -> 285pt (mode Atur Menu 420 -> 375pt) supaya tidak terlalu panjang dan area kosong di bawah grid berkurang.

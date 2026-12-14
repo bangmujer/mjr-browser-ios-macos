@@ -4970,6 +4970,30 @@ final class BrowserSession: ObservableObject {
       } catch (eYTMix) {}
     }
     window.__mjrYTMixOpen = ytMixOpen;
+    // v1.3.25 (khusus panel Mix YouTube, permintaan user): rapikan
+    // belang-belang + area kosong putih di bawah daftar + thumbnail
+    // kepotong. Panel dipaksa nempel dasar layar, latar panel dan
+    // scroller disamakan (tidak ada strip beda warna), padding
+    // bawah scroller cukup untuk pil besar saja (sebelumnya
+    // px+12 yang besar menyisakan band putih kosong di bawah
+    // baris terakhir).
+    if (ytMixOpen) {
+      try {
+        var mixPanel = document.querySelector('ytm-engagement-panel');
+        if (mixPanel) {
+          mixPanel.style.marginBottom = '0px';
+          mixPanel.style.bottom = '0px';
+          var mixBg = window.getComputedStyle(mixPanel).backgroundColor;
+          var mixScroller = mixPanel.querySelector('.engagement-panel-content-wrapper');
+          if (mixScroller) {
+            if (mixBg && mixBg !== 'rgba(0, 0, 0, 0)' && mixBg !== 'transparent') mixScroller.style.backgroundColor = mixBg;
+            mixScroller.style.paddingBottom = '76px';
+          }
+          var mixContainer = mixPanel.querySelector('.engagement-panel-container');
+          if (mixContainer && mixBg && mixBg !== 'rgba(0, 0, 0, 0)' && mixBg !== 'transparent') mixContainer.style.backgroundColor = mixBg;
+        }
+      } catch (eYTMixPolish) {}
+    }
     var ytMixFlipped = ytMixOpen !== lastPostedYTMixOpen;
     lastPostedYTMixOpen = ytMixOpen;
     var panelFlipped = panelOpen !== lastPostedPanelOpen;
@@ -9092,6 +9116,7 @@ struct BrowserView: View {
         // muncul, padding kembali penuh supaya pil tetap di atasnya.
         .padding(.bottom, ((store.browserSettings.autoHideTabBarOnScroll && store.tabBarHiddenByScroll) || session.selectedTabYTMixOpen) ? 6 : bottomSafeInset + 6)
         .animation(.spring(response: 0.5, dampingFraction: 0.9, blendDuration: 0), value: session.chromeCollapsed)
+        .animation(.spring(response: 0.45, dampingFraction: 0.9, blendDuration: 0), value: session.selectedTabYTMixOpen)
         }
     }
 
