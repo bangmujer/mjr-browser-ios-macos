@@ -1,3 +1,7 @@
+## [1.3.30] - 2026-12-15
+
+- Dialog Mix/deskripsi YouTube: pil kecil saja, bukan pil besar (tab bar tetap auto-sembunyi).
+
 ## [1.3.29] - 2026-12-15
 
 - Panel deskripsi YouTube sama seperti Mix: tab bar aplikasi auto-sembunyi, sisa pil yang turun ke clearance bawah. Deteksi panel diperluas ke semua engagement panel YouTube, bukan playlist saja.
