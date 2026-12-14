@@ -42,7 +42,7 @@ struct ContentView: View {
     /// sama dengan pil chrome yang menciut). Di tab lain dan saat
     /// opsi mati, tab bar selalu tampil.
     private var hideTabBar: Bool {
-        store.browserSettings.autoHideTabBarOnScroll && selectedTab == .browser && store.tabBarHiddenByScroll
+        selectedTab == .browser && ((store.browserSettings.autoHideTabBarOnScroll && store.tabBarHiddenByScroll) || store.tabBarHiddenByYTPanel)
     }
 
 
