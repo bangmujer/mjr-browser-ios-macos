@@ -9024,6 +9024,16 @@ struct BrowserView: View {
             .fill(session.pageBackgroundColors[session.selectedID].map { AnyShapeStyle($0) } ?? AnyShapeStyle(.bar))
             .frame(height: reservedBottomSpace)
             .allowsHitTesting(false)
+        // v1.3.27 (permintaan user): bayangan putih lembut di atas
+        // clearance — gradien putih memudar ke atas seperti panel
+        // di gambar contoh, supaya zona pil menyatu halus dengan
+        // halaman di atasnya.
+        LinearGradient(colors: [Color.white.opacity(0.55), Color.white.opacity(0)],
+                       startPoint: .bottom, endPoint: .top)
+            .frame(height: 36)
+            .frame(maxHeight: .infinity, alignment: .bottom)
+            .padding(.bottom, reservedBottomSpace)
+            .allowsHitTesting(false)
         // Dim the page behind the load-error sheet (Opsi D):
         // tapping outside the sheet dismisses it, like Tutup.
         // The chrome VStack below stays above the scrim.
