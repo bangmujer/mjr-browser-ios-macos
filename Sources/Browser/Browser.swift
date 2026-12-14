@@ -1835,6 +1835,16 @@ final class BrowserSession: ObservableObject {
         return panelOpenTabs.contains(id)
     }
 
+    /// v1.3.20: tab yang dialog Mix/playlist YouTube-nya terbuka
+    /// (sinyal ytMixOpen dari lift script). BrowserView menyembunyikan
+    /// tab bar aplikasi selama ini true; pil besar turun ke
+    /// clearance bawah.
+    @Published private var ytMixOpenTabs: Set<UUID> = []
+    var selectedTabYTMixOpen: Bool {
+        guard let id = selectedTab?.id else { return false }
+        return ytMixOpenTabs.contains(id)
+    }
+
     /// Safari-style collapsing chrome (v1.1.6): true while the user is
     /// scrolling down a page — the bottom bar shrinks to a small
     /// host-only pill and the back/tab/menu buttons hide. Scrolling up
@@ -1848,6 +1858,7 @@ final class BrowserSession: ObservableObject {
     func clearLiftGeometry(for tabID: UUID) {
         liftedBarClearances.removeValue(forKey: tabID)
         panelOpenTabs.remove(tabID)
+        ytMixOpenTabs.remove(tabID)
     }
 
     func onLiftGeometryMessage(tabID: UUID, body: [String: Any]) {
@@ -1855,6 +1866,11 @@ final class BrowserSession: ObservableObject {
             if open { panelOpenTabs.insert(tabID) } else { panelOpenTabs.remove(tabID) }
         } else if let open = body["panelOpen"] as? NSNumber {
             if open.boolValue { panelOpenTabs.insert(tabID) } else { panelOpenTabs.remove(tabID) }
+        }
+        if let open = body["ytMixOpen"] as? Bool {
+            if open { ytMixOpenTabs.insert(tabID) } else { ytMixOpenTabs.remove(tabID) }
+        } else if let open = body["ytMixOpen"] as? NSNumber {
+            if open.boolValue { ytMixOpenTabs.insert(tabID) } else { ytMixOpenTabs.remove(tabID) }
         }
         if let n = body["clearance"] as? NSNumber {
             liftedBarClearances[tabID] = CGFloat(n.doubleValue)
@@ -3072,13 +3088,14 @@ final class BrowserSession: ObservableObject {
   var lastPostedClearance = null;
   var noBarPosted = false;
   var lastPostedPanelOpen = false;
+  var lastPostedYTMixOpen = false;
   var mo = null;
   var vvRafId = null;
   var APPLIED_TRANSFORM_ATTR = 'data-mjr-applied-transform';
   function postLiftGeometry(clearance) {
     try {
       if (window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.mjrLiftGeometry) {
-        window.webkit.messageHandlers.mjrLiftGeometry.postMessage({ clearance: clearance, panelOpen: lastPostedPanelOpen });
+        window.webkit.messageHandlers.mjrLiftGeometry.postMessage({ clearance: clearance, panelOpen: lastPostedPanelOpen, ytMixOpen: lastPostedYTMixOpen });
       }
     } catch (e) {}
   }
@@ -4929,44 +4946,23 @@ final class BrowserSession: ObservableObject {
       }
     }
     window.__mjrPanelOpen = panelOpen;
-    // v1.3.18 DEBUG (khusus YouTube): overlay geometri panel Mix/
-    // playlist supaya penyebab area kosong + panel belum turun bisa
-    // dibaca dari screenshot perangkat. Sementara, dicabut setelah
-    // penyebabnya ketemu.
+    // v1.3.20 (khusus YouTube, permintaan user): dialog Mix/
+    // playlist terbuka -> tab bar aplikasi auto-sembunyi, sisa pil
+    // besar yang turun ke clearance bawah. Sinyalnya dikirim ke
+    // native lewat payload mjrLiftGeometry yang sama.
+    var ytMixOpen = false;
     if (isYouTubeHost()) {
       try {
-        var dbg = document.getElementById('mjr-yt-debug');
-        var seed = document.querySelector('ytm-engagement-panel');
-        var wrap = document.querySelector('.engagement-panel-content-wrapper');
-        var seedVisible = seed && window.getComputedStyle(seed).display !== 'none' && seed.getBoundingClientRect().height > 0;
-        if (seedVisible) {
-          if (!dbg) {
-            dbg = document.createElement('div');
-            dbg.id = 'mjr-yt-debug';
-            dbg.style.cssText = 'position:fixed;left:8px;bottom:170px;z-index:2147483647;background:rgba(0,0,0,.82);color:#0f0;font:11px/1.5 monospace;padding:8px 10px;border-radius:8px;pointer-events:none;white-space:pre;max-width:92vw;';
-            document.body.appendChild(dbg);
-          }
-          var pr = seed.getBoundingClientRect();
-          var pcs = window.getComputedStyle(seed);
-          var lines = [];
-          lines.push('MJR YT DEBUG vh=' + vh + ' px=' + px + ' z=' + z.toFixed(2));
-          lines.push('panel top=' + Math.round(pr.top) + ' bot=' + Math.round(pr.bottom) + ' h=' + Math.round(pr.height));
-          lines.push('marginB=' + pcs.marginBottom + ' inline=' + (seed.style.marginBottom || '-'));
-          lines.push('pos=' + pcs.position + ' transform=' + (pcs.transform === 'none' ? 'none' : 'yes'));
-          lines.push('fsClass=' + panelHasFullscreenClass(seed) + ' panelFS=' + panelIsFullscreen(seed, z));
-          if (wrap) {
-            var wr = wrap.getBoundingClientRect();
-            lines.push('wrap top=' + Math.round(wr.top) + ' bot=' + Math.round(wr.bottom) + ' h=' + Math.round(wr.height));
-            lines.push('wrap clientH=' + wrap.clientHeight + ' scrollH=' + wrap.scrollHeight + ' scrollTop=' + Math.round(wrap.scrollTop));
-            lines.push('wrap ext=' + wrap.hasAttribute(PANEL_EXT) + ' fsPad=' + wrap.hasAttribute(PANEL_FS_PAD) + ' padB=' + window.getComputedStyle(wrap).paddingBottom);
-          } else lines.push('wrap: none');
-          lines.push('items=' + document.querySelectorAll('ytm-playlist-panel-video-renderer').length);
-          lines.push('extended=' + extendedPanels.length + ' fsPadded=' + fsPaddedPanels.length + ' panelOpen=' + panelOpen);
-          dbg.textContent = lines.join('\n');
-          dbg.style.display = 'block';
-        } else if (dbg) dbg.style.display = 'none';
-      } catch (eDbg) {}
+        var ytSeed = document.querySelector('ytm-engagement-panel');
+        if (ytSeed && ytSeed.querySelector('ytm-playlist-panel-renderer')) {
+          var ytCs = window.getComputedStyle(ytSeed);
+          var ytRect = ytSeed.getBoundingClientRect();
+          ytMixOpen = ytCs.display !== 'none' && ytCs.visibility !== 'hidden' && ytRect.height > 80 && ytRect.bottom > vh * 0.5;
+        }
+      } catch (eYTMix) {}
     }
+    var ytMixFlipped = ytMixOpen !== lastPostedYTMixOpen;
+    lastPostedYTMixOpen = ytMixOpen;
     var panelFlipped = panelOpen !== lastPostedPanelOpen;
     lastPostedPanelOpen = panelOpen;
     var clearancePosted = false;
@@ -5003,7 +4999,7 @@ final class BrowserSession: ObservableObject {
       clearancePosted = true;
       postLiftGeometry(clearance);
     }
-    if (panelFlipped && !clearancePosted) postLiftGeometry(lastPostedClearance);
+    if ((panelFlipped || ytMixFlipped) && !clearancePosted) postLiftGeometry(lastPostedClearance);
     // Flush our own mutations synchronously: the observer above
     // watches style/class attributes, so apply()'s own writes would
     // otherwise re-trigger schedule() every 350ms forever. Genuine
@@ -9084,7 +9080,7 @@ struct BrowserView: View {
         // diturunkan eksplisit sampai 6pt dari tepi bawah fisik
         // (margin visual yang sama dengan +6 di atas); saat tab bar
         // muncul, padding kembali penuh supaya pil tetap di atasnya.
-        .padding(.bottom, (store.browserSettings.autoHideTabBarOnScroll && store.tabBarHiddenByScroll) ? 6 : bottomSafeInset + 6)
+        .padding(.bottom, ((store.browserSettings.autoHideTabBarOnScroll && store.tabBarHiddenByScroll) || session.selectedTabYTMixOpen) ? 6 : bottomSafeInset + 6)
         .animation(.spring(response: 0.5, dampingFraction: 0.9, blendDuration: 0), value: session.chromeCollapsed)
         }
     }
@@ -9257,6 +9253,12 @@ struct BrowserView: View {
         // v1.2.42: teruskan sinyal pil-menciut ke store untuk opsi
         // sembunyikan tab bar saat scroll (ContentView membaca flag
         // ini; hanya berpengaruh saat opsinya nyala + tab Browser).
+        .onChange(of: session.selectedTabYTMixOpen) {
+            // v1.3.20: dialog Mix YouTube terbuka -> tab bar sembunyi
+            // (ContentView), pil besar turun ke clearance bawah.
+            store.tabBarHiddenByYTPanel = $0
+            refreshChromeOverlap(force: true)
+        }
         .onChange(of: session.chromeCollapsed) {
             store.tabBarHiddenByScroll = $0
             // v1.2.52: pil menciut/mengembang mengubah tinggi chrome —
