@@ -4987,8 +4987,14 @@ final class BrowserSession: ObservableObject {
           var mixScroller = mixPanel.querySelector('.engagement-panel-content-wrapper');
           if (mixScroller) {
             if (mixBg && mixBg !== 'rgba(0, 0, 0, 0)' && mixBg !== 'transparent') mixScroller.style.backgroundColor = mixBg;
-            mixScroller.style.paddingBottom = '76px';
+            mixScroller.style.paddingBottom = '64px';
           }
+          // v1.3.26: panel sedang diturunkan (tinggi maks 60dvh,
+          // tidak sampai menutupi video di atasnya); panel panjang
+          // full dibiarkan memanjang sampai dasar layar.
+          var mixRect = mixPanel.getBoundingClientRect();
+          if (mixRect.top > vh * 0.25) mixPanel.style.maxHeight = '60dvh';
+          else mixPanel.style.maxHeight = '';
           var mixContainer = mixPanel.querySelector('.engagement-panel-container');
           if (mixContainer && mixBg && mixBg !== 'rgba(0, 0, 0, 0)' && mixBg !== 'transparent') mixContainer.style.backgroundColor = mixBg;
         }
@@ -8576,9 +8582,9 @@ struct BrowserView: View {
                         .frame(width: 8, height: 8)
                 }
             }
-            .padding(.bottom, 14)
+            .padding(.bottom, 4)
         }
-        .padding(.top, 18)
+        .padding(.top, 10)
         .onAppear { menuPage = 0 }
         .onDisappear { isCustomizingMenu = false }
     }
@@ -9667,7 +9673,7 @@ struct BrowserView: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .mjrSheetGlass()
                 .scrollContentBackground(.hidden)
-                .presentationDetents([.height(isCustomizingMenu ? 375 : 285)])
+                .presentationDetents([.height(isCustomizingMenu ? 385 : 305)])
                 .presentationDragIndicator(.visible)
         }
         .sheet(item: $shareItem) { item in
