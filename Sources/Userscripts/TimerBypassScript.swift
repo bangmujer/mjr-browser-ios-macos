@@ -159,6 +159,15 @@ extension BrowserSession {
             triggerWasGated = false;
             activateClock();
           }
+          // v1.3.19: di halaman FILE sfile.co episode di-arm sejak
+          // document-start. Interval countdown dibuat halaman sejak
+          // dimuat, sebelum scan 500 ms sempat arm — interval native
+          // yang sudah terlanjur dibuat tidak bisa dilumpuhkan
+          // belakangan, countdown jalan normal (regresi v1.3.15,
+          // laporan Ruslim 2026-12-14). Halaman unduhan akhir
+          // (/download/...) TIDAK di-arm: timer-nya harus native
+          // supaya tidak spinner/putih lama. Kategori/home juga tidak.
+          if (IS_SFILE && /^\/[A-Za-z0-9_-]{6,}\/?$/.test(location.pathname)) armEpisode(null);
           function markEpisodeDone(now) {
             if (!episodeActive || episodeDone) return;
             episodeDone = true;

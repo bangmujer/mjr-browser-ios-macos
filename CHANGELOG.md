@@ -1,3 +1,7 @@
+## [1.3.19] - 2026-12-14
+
+- Lewati Timer sfile.co diperbaiki (regresi v1.3.15): di halaman file, episode kini di-arm sejak document-start, karena interval countdown dibuat halaman sejak dimuat sebelum scan sempat arm sehingga countdown jalan normal dan tidak terlewati. Halaman unduhan akhir (/download/...) tetap tidak di-arm supaya timer-nya native dan tidak spinner/putih lama; kategori/home sfile juga tidak. Overlay debug YouTube v1.3.18 ikut terbawa.
+
 ## [1.3.18] - 2026-12-14
 
 - DEBUG khusus YouTube (sementara): overlay geometri panel Mix/playlist di layar (posisi panel, margin-bottom, kelas fullscreen, tinggi scroller vs isi, jumlah item ter-render, status extension/padding) supaya penyebab panel belum turun dan area kosong bisa dibaca dari screenshot perangkat. Dicabut setelah penyebabnya ketemu dan diperbaiki.
