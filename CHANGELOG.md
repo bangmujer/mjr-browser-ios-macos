@@ -1,3 +1,7 @@
+## [1.3.23] - 2026-12-14
+
+- Khusus YouTube: panel dialog Mix menyatu sampai tepi bawah di belakang pil besar. Saat dialog terbuka reservasi zona pil dihapus sehingga web view memanjang ke tepi bawah fisik; sebelumnya panel berhenti di atas zona reservasi dan menyisakan strip abu-abu di belakang pil.
+
 ## [1.3.22] - 2026-12-14
 
 - Tombol melayang media + DevTools mengikuti pil: selalu tepat di atas pil besar, dan saat pil menciut jadi pil kecil (scroll) tombol ikut turun tepat di atas pil kecil — tidak lagi sembunyi saat collapsed dan tidak lagi melayang jauh (default clearance 100pt dihapus; clearance bar web yang terangkat tetap dihormati supaya tombol tidak menimpa navbar web).
