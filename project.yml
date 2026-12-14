@@ -145,7 +145,7 @@ targets:
       base:
         PRODUCT_NAME: "MJR Browser"
         PRODUCT_BUNDLE_IDENTIFIER: com.bangmujer.mjrbrowser
-        MARKETING_VERSION: "1.3.32"
+        MARKETING_VERSION: "1.3.33"
         # libsqlite3 is needed for `import SQLite3` (WQFiles-style SQLite viewer).
         OTHER_LDFLAGS: "$(inherited) -lsqlite3"
         CURRENT_PROJECT_VERSION: "1"
@@ -251,7 +251,7 @@ targets:
       base:
         PRODUCT_NAME: "MJR Browser"
         PRODUCT_BUNDLE_IDENTIFIER: com.bangmujer.mjrbrowser
-        MARKETING_VERSION: "1.3.32"
+        MARKETING_VERSION: "1.3.33"
         OTHER_LDFLAGS: "$(inherited) -lsqlite3"
         CURRENT_PROJECT_VERSION: "1"
         SWIFT_VERSION: "5.10"
@@ -289,7 +289,10 @@ targets:
       - path: Sources/Tools/WQFileTools.swift
       - path: Sources/Tools/AIChatSessions.swift
       - path: Sources/Tools/AIUsage.swift
-      - path: Sources/Browser/MjrSync.swift
+      # MjrSync.swift TIDAK di target Native: syncAll/MjrSyncView butuh
+      # DownloadStore/BrowserBookmark/ReadingListItem/BrowserHistoryEntry
+      # yang hanya ada di target iOS/Catalyst (error run Native #253
+      # v1.3.32). Sync Native butuh adaptasi ke store Native sendiri.
     resources:
       # AdBlock (slice 3): aturan Ghostery yang sama seperti app iOS
       # (WKContentRuleList di sana) — dibaca NativeAdBlock saat start.
@@ -328,7 +331,7 @@ targets:
       base:
         PRODUCT_NAME: "MJR Browser Native"
         PRODUCT_BUNDLE_IDENTIFIER: com.bangmujer.mjrbrowser.native
-        MARKETING_VERSION: "1.3.32"
+        MARKETING_VERSION: "1.3.33"
         CURRENT_PROJECT_VERSION: "1"
         SWIFT_VERSION: "6.0"
         MACOSX_DEPLOYMENT_TARGET: "14.0"

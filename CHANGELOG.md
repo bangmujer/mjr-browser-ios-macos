@@ -1,3 +1,7 @@
+## [1.3.33] - 2026-12-15
+
+- Perbaikan build Mac Native (run #253 v1.3.32 gagal): MjrSync.swift dicabut dari target MJRBrowserNative di project.yml. Penyebab: file itu memakai DownloadStore/BrowserBookmark/ReadingListItem/BrowserHistoryEntry yang hanya ada di target iOS/Catalyst, jadi compile Native error 'cannot find type in scope' di arm64 dan Intel. MJR Sync tetap jalan di iOS dan Mac Catalyst; sync untuk Mac Native menyusul setelah diadaptasi ke store Native sendiri (UI Native memang belum punya menu sync).
+
 ## [1.3.32] - 2026-12-15
 
 - MJR Sync disesuaikan ke Worker produksi yang sudah ter-deploy: pairing otomatis token perangkat (Bearer), GET/PUT /sync/:collection ciphertext biner salt+AES-GCM, konflik 409 tarik-remote, endpoint terisi otomatis. Koleksi reading-list sesuai nama Worker.
