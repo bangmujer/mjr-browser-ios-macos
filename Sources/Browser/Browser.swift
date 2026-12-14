@@ -4929,6 +4929,44 @@ final class BrowserSession: ObservableObject {
       }
     }
     window.__mjrPanelOpen = panelOpen;
+    // v1.3.18 DEBUG (khusus YouTube): overlay geometri panel Mix/
+    // playlist supaya penyebab area kosong + panel belum turun bisa
+    // dibaca dari screenshot perangkat. Sementara, dicabut setelah
+    // penyebabnya ketemu.
+    if (isYouTubeHost()) {
+      try {
+        var dbg = document.getElementById('mjr-yt-debug');
+        var seed = document.querySelector('ytm-engagement-panel');
+        var wrap = document.querySelector('.engagement-panel-content-wrapper');
+        var seedVisible = seed && window.getComputedStyle(seed).display !== 'none' && seed.getBoundingClientRect().height > 0;
+        if (seedVisible) {
+          if (!dbg) {
+            dbg = document.createElement('div');
+            dbg.id = 'mjr-yt-debug';
+            dbg.style.cssText = 'position:fixed;left:8px;bottom:170px;z-index:2147483647;background:rgba(0,0,0,.82);color:#0f0;font:11px/1.5 monospace;padding:8px 10px;border-radius:8px;pointer-events:none;white-space:pre;max-width:92vw;';
+            document.body.appendChild(dbg);
+          }
+          var pr = seed.getBoundingClientRect();
+          var pcs = window.getComputedStyle(seed);
+          var lines = [];
+          lines.push('MJR YT DEBUG vh=' + vh + ' px=' + px + ' z=' + z.toFixed(2));
+          lines.push('panel top=' + Math.round(pr.top) + ' bot=' + Math.round(pr.bottom) + ' h=' + Math.round(pr.height));
+          lines.push('marginB=' + pcs.marginBottom + ' inline=' + (seed.style.marginBottom || '-'));
+          lines.push('pos=' + pcs.position + ' transform=' + (pcs.transform === 'none' ? 'none' : 'yes'));
+          lines.push('fsClass=' + panelHasFullscreenClass(seed) + ' panelFS=' + panelIsFullscreen(seed, z));
+          if (wrap) {
+            var wr = wrap.getBoundingClientRect();
+            lines.push('wrap top=' + Math.round(wr.top) + ' bot=' + Math.round(wr.bottom) + ' h=' + Math.round(wr.height));
+            lines.push('wrap clientH=' + wrap.clientHeight + ' scrollH=' + wrap.scrollHeight + ' scrollTop=' + Math.round(wrap.scrollTop));
+            lines.push('wrap ext=' + wrap.hasAttribute(PANEL_EXT) + ' fsPad=' + wrap.hasAttribute(PANEL_FS_PAD) + ' padB=' + window.getComputedStyle(wrap).paddingBottom);
+          } else lines.push('wrap: none');
+          lines.push('items=' + document.querySelectorAll('ytm-playlist-panel-video-renderer').length);
+          lines.push('extended=' + extendedPanels.length + ' fsPadded=' + fsPaddedPanels.length + ' panelOpen=' + panelOpen);
+          dbg.textContent = lines.join('\n');
+          dbg.style.display = 'block';
+        } else if (dbg) dbg.style.display = 'none';
+      } catch (eDbg) {}
+    }
     var panelFlipped = panelOpen !== lastPostedPanelOpen;
     lastPostedPanelOpen = panelOpen;
     var clearancePosted = false;
