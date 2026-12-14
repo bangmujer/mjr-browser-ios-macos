@@ -1,3 +1,7 @@
+## [1.3.28] - 2026-12-14
+
+- Panel YouTube (Mix + deskripsi) kembali native seperti Safari: buka setengah dulu, drag garis ke atas untuk full. Semua paksaan geometri panel di YouTube dicabut (extend scroller, pad fullscreen, margin/maxHeight/padding panel, reservasi 0) yang bikin panel langsung full dan transisi getar-getar.
+
 ## [1.3.27] - 2026-12-14
 
 - Bayangan putih lembut di atas clearance bawah: gradien putih 36pt memudar ke atas di atas zona pil, menyatu halus dengan halaman.
