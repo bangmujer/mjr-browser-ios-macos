@@ -1,3 +1,7 @@
+## [1.3.24] - 2026-12-14
+
+- Sheet menu browser diturunkan lagi: tinggi detent 330 -> 285pt (mode Atur Menu 420 -> 375pt) supaya tidak terlalu panjang dan area kosong di bawah grid berkurang.
+
 ## [1.3.23] - 2026-12-14
 
 - Khusus YouTube: panel dialog Mix menyatu sampai tepi bawah di belakang pil besar. Saat dialog terbuka reservasi zona pil dihapus sehingga web view memanjang ke tepi bawah fisik; sebelumnya panel berhenti di atas zona reservasi dan menyisakan strip abu-abu di belakang pil.
