@@ -63,6 +63,10 @@ final class DownloadStore: ObservableObject {
     /// memunculkan tab bar. Bukan per tab web — sama globalnya dengan
     /// pil chrome yang menciut.
     @Published var tabBarHiddenByScroll = false
+    /// v1.3.20: dialog Mix/playlist YouTube terbuka di tab terpilih
+    /// (BrowserView menulis session.selectedTabYTMixOpen ke sini);
+    /// ContentView menyembunyikan tab bar selama ini true.
+    @Published var tabBarHiddenByYTPanel = false
     weak var apiTester: ApiTesterStore?
     @Published var browserHistory: [BrowserHistoryEntry] = []
     /// Measured tracker/ad-block stats (see BlockStats.swift).
