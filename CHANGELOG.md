@@ -1,3 +1,7 @@
+## [1.3.35] - 2026-12-15
+
+- Halaman awal setara Safari/Windows: seksi Tab Perangkat Lain + Unduhan Terakhir, wallpaper gradien bisa dipilih di Edit (Polos/Aurora/Senja/Samudra/Mono, persisten), incognito bersih tanpa seksi data pribadi.
+
 ## [1.3.34] - 2026-12-15
 
 - CI Mac: smoke test + screenshot di runner macOS (job merge-dmg Catalyst) — app hasil build dijalankan, proses harus hidup 12 detik, screenshot halaman awal diunggah sebagai artefak workflow mac-screenshots (bukan aset rilis). Kegagalan launch/crash menggagalkan job dengan log crash.
