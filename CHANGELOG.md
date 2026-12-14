@@ -1,3 +1,7 @@
+## [1.3.18] - 2026-12-14
+
+- DEBUG khusus YouTube (sementara): overlay geometri panel Mix/playlist di layar (posisi panel, margin-bottom, kelas fullscreen, tinggi scroller vs isi, jumlah item ter-render, status extension/padding) supaya penyebab panel belum turun dan area kosong bisa dibaca dari screenshot perangkat. Dicabut setelah penyebabnya ketemu dan diperbaiki.
+
 ## [1.3.17] - 2026-12-14
 
 - Khusus YouTube: panel Mix/playlist fullscreen diturunkan sampai dasar layar (margin-bottom bawaan YouTube 57px untuk pivot bar-nya dihapus) supaya area kosongnya menyatu dengan zona clearance di belakang pil, dan render daftar virtualnya dipicu sekali per tinggi panel (event scroll+resize + geser 1px) supaya baris berikutnya langsung terisi tanpa harus scroll manual dulu. Situs lain tidak disentuh.
