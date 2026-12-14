@@ -1,3 +1,7 @@
+## [1.3.20] - 2026-12-14
+
+- Khusus YouTube: saat dialog Mix/playlist terbuka, tab bar aplikasi otomatis sembunyi dan pil besar turun ke clearance bawah (6pt dari tepi bawah); dialog ditutup, tab bar kembali. Sinyal panel dari lift script (ytMixOpen) diteruskan ke ContentView lewat store. Overlay debug v1.3.18 dicabut — panel terkonfirmasi bekerja di perangkat.
+
 ## [1.3.19] - 2026-12-14
 
 - Lewati Timer sfile.co diperbaiki (regresi v1.3.15): di halaman file, episode kini di-arm sejak document-start, karena interval countdown dibuat halaman sejak dimuat sebelum scan sempat arm sehingga countdown jalan normal dan tidak terlewati. Halaman unduhan akhir (/download/...) tetap tidak di-arm supaya timer-nya native dan tidak spinner/putih lama; kategori/home sfile juga tidak. Overlay debug YouTube v1.3.18 ikut terbawa.
