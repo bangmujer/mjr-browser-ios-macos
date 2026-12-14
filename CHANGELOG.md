@@ -1,3 +1,7 @@
+## [1.3.31] - 2026-12-15
+
+- MJR Sync via Cloudflare: client iOS/Mac mengikuti format Windows persis (Worker pengguna, envelope PBKDF2-HMAC-SHA256 210rb + AES-GCM, last-write-wins per koleksi). Koleksi bookmarks/readingList/history/settings; menu MJR Sync dengan endpoint/token/passphrase, status sync terakhir + Sync sekarang. Deploy Worker menunggu pemilik siap.
+
 ## [1.3.30] - 2026-12-15
 
 - Dialog Mix/deskripsi YouTube: pil kecil saja, bukan pil besar (tab bar tetap auto-sembunyi).
