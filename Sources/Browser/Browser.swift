@@ -4879,12 +4879,12 @@ final class BrowserSession: ObservableObject {
         restorePanelScroller(prevPanel); log('unextend fullscreen panel ' + describe(prevPanel));
       }
       else if (prevPanel.isConnected && ppcs.display !== 'none' && ppcs.visibility !== 'hidden' && stillPanelScroller(prevPanel, px, z)) {
-        extendPanelScroller(prevPanel, px, z); prevPanel.removeAttribute(RELEASE_VOTES); keptPanels.push(prevPanel);
+        if (!isYouTubeHost()) extendPanelScroller(prevPanel, px, z); prevPanel.removeAttribute(RELEASE_VOTES); keptPanels.push(prevPanel);
       }
       else if (voteToRelease(prevPanel)) { restorePanelScroller(prevPanel); log('unextend panel ' + describe(prevPanel)); }
       else { keptPanels.push(prevPanel); }
     }
-    var panelCandidates = findPanelScrollers(px, z);
+    var panelCandidates = isYouTubeHost() ? [] : findPanelScrollers(px, z); // v1.3.28: panel YouTube dibiarkan native Safari-like
     for (var qi = 0; qi < panelCandidates.length; qi++) {
       var cand = panelCandidates[qi];
       if (keptPanels.indexOf(cand) === -1 && extendedPanels.indexOf(cand) === -1) {
@@ -4899,7 +4899,7 @@ final class BrowserSession: ObservableObject {
     // setengah <-> fullscreen tidak dobel padding.
     var fsKept = [];
     var fsSeeds = [];
-    try { fsSeeds = document.querySelectorAll('.engagement-panel-content-wrapper, ytm-engagement-panel'); } catch (eFs) {}
+    try { fsSeeds = isYouTubeHost() ? [] : document.querySelectorAll('.engagement-panel-content-wrapper, ytm-engagement-panel'); } catch (eFs) {}
     for (var fi = 0; fi < fsSeeds.length; fi++) {
       var fsSeed = fsSeeds[fi];
       var fsCs = window.getComputedStyle(fsSeed);
@@ -4970,36 +4970,7 @@ final class BrowserSession: ObservableObject {
       } catch (eYTMix) {}
     }
     window.__mjrYTMixOpen = ytMixOpen;
-    // v1.3.25 (khusus panel Mix YouTube, permintaan user): rapikan
-    // belang-belang + area kosong putih di bawah daftar + thumbnail
-    // kepotong. Panel dipaksa nempel dasar layar, latar panel dan
-    // scroller disamakan (tidak ada strip beda warna), padding
-    // bawah scroller cukup untuk pil besar saja (sebelumnya
-    // px+12 yang besar menyisakan band putih kosong di bawah
-    // baris terakhir).
-    if (ytMixOpen) {
-      try {
-        var mixPanel = document.querySelector('ytm-engagement-panel');
-        if (mixPanel) {
-          mixPanel.style.marginBottom = '0px';
-          mixPanel.style.bottom = '0px';
-          var mixBg = window.getComputedStyle(mixPanel).backgroundColor;
-          var mixScroller = mixPanel.querySelector('.engagement-panel-content-wrapper');
-          if (mixScroller) {
-            if (mixBg && mixBg !== 'rgba(0, 0, 0, 0)' && mixBg !== 'transparent') mixScroller.style.backgroundColor = mixBg;
-            mixScroller.style.paddingBottom = '64px';
-          }
-          // v1.3.26: panel sedang diturunkan (tinggi maks 60dvh,
-          // tidak sampai menutupi video di atasnya); panel panjang
-          // full dibiarkan memanjang sampai dasar layar.
-          var mixRect = mixPanel.getBoundingClientRect();
-          if (mixRect.top > vh * 0.25) mixPanel.style.maxHeight = '60dvh';
-          else mixPanel.style.maxHeight = '';
-          var mixContainer = mixPanel.querySelector('.engagement-panel-container');
-          if (mixContainer && mixBg && mixBg !== 'rgba(0, 0, 0, 0)' && mixBg !== 'transparent') mixContainer.style.backgroundColor = mixBg;
-        }
-      } catch (eYTMixPolish) {}
-    }
+    // v1.3.28: geometri panel Mix/deskripsi YouTube tidak lagi dipaksa (margin/maxHeight/padding) — biarkan sheet native YouTube seperti Safari: buka setengah, drag garis ke atas untuk full, transisi mulus.
     var ytMixFlipped = ytMixOpen !== lastPostedYTMixOpen;
     lastPostedYTMixOpen = ytMixOpen;
     var panelFlipped = panelOpen !== lastPostedPanelOpen;
@@ -9821,7 +9792,7 @@ struct BrowserView: View {
         // fisik supaya panel menyatu di belakang pil besar (sebelumnya
         // panel berhenti di atas zona reservasi dan menyisakan strip
         // abu-abu yang tidak menyatu dengan clearance bawah).
-        if session.selectedTabYTMixOpen { return 0 }
+        // v1.3.28: reservasi tetap saat Mix terbuka (menghapusnya mengubah tinggi viewport -> panel getar).
         return (collapsedChromeHeight > 0 ? collapsedChromeHeight : 44) + 6
     }
 
