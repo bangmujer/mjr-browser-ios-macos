@@ -4737,6 +4737,14 @@ final class BrowserSession: ObservableObject {
     return false;
   }
   function liftSpotCovered(el, px, z) {
+    // v1.3.21 (khusus YouTube): pivot bar tidak boleh diveto
+    // tutupan panel/scrim yang tertinggal setelah dialog Mix
+    // disentuh/ditutup — sebelumnya pivot bar terangkat di atas
+    // pil besar, lalu setelah panel disentuh ia jatuh tertimpa
+    // di bawah pil dan tidak naik lagi. Selama dialog Mix
+    // benar-benar terbuka veto tetap berlaku (pivot minggir di
+    // bawah panel); begitu tertutup, pivot wajib naik lagi.
+    if (isYouTubeHost() && !window.__mjrYTMixOpen && el.tagName && el.tagName.toLowerCase() === 'ytm-pivot-bar-renderer') return false;
     // Ukur tempat pendaratan PINNED: netralkan geseran `translate`
     // halaman sementara (tanpa paint, dalam satu task JS) supaya
     // yang diuji adalah posisi pin lift(), bukan posisi kegeser.
@@ -4961,6 +4969,7 @@ final class BrowserSession: ObservableObject {
         }
       } catch (eYTMix) {}
     }
+    window.__mjrYTMixOpen = ytMixOpen;
     var ytMixFlipped = ytMixOpen !== lastPostedYTMixOpen;
     lastPostedYTMixOpen = ytMixOpen;
     var panelFlipped = panelOpen !== lastPostedPanelOpen;
