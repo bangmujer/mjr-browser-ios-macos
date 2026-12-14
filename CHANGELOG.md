@@ -1,3 +1,7 @@
+## [1.3.29] - 2026-12-15
+
+- Panel deskripsi YouTube sama seperti Mix: tab bar aplikasi auto-sembunyi, sisa pil yang turun ke clearance bawah. Deteksi panel diperluas ke semua engagement panel YouTube, bukan playlist saja.
+
 ## [1.3.28] - 2026-12-14
 
 - Panel YouTube (Mix + deskripsi) kembali native seperti Safari: buka setengah dulu, drag garis ke atas untuk full. Semua paksaan geometri panel di YouTube dicabut (extend scroller, pad fullscreen, margin/maxHeight/padding panel, reservasi 0) yang bikin panel langsung full dan transisi getar-getar.
