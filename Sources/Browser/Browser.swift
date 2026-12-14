@@ -9583,7 +9583,9 @@ struct BrowserView: View {
     // on light) instead of staying fixed blue in every theme.
     private var floatingNavBar: some View {
         HStack(spacing: 10) {
-            if session.chromeCollapsed {
+            // v1.3.30 (permintaan user): dialog Mix/deskripsi YouTube
+            // terbuka -> pil kecil saja, bukan pil besar.
+            if session.chromeCollapsed || session.selectedTabYTMixOpen {
                 Spacer()
                 collapsedHostPill
                 Spacer()
