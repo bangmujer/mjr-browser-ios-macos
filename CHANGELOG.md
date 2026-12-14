@@ -1,3 +1,7 @@
+## [1.3.32] - 2026-12-15
+
+- MJR Sync disesuaikan ke Worker produksi yang sudah ter-deploy: pairing otomatis token perangkat (Bearer), GET/PUT /sync/:collection ciphertext biner salt+AES-GCM, konflik 409 tarik-remote, endpoint terisi otomatis. Koleksi reading-list sesuai nama Worker.
+
 ## [1.3.31] - 2026-12-15
 
 - MJR Sync via Cloudflare: client iOS/Mac mengikuti format Windows persis (Worker pengguna, envelope PBKDF2-HMAC-SHA256 210rb + AES-GCM, last-write-wins per koleksi). Koleksi bookmarks/readingList/history/settings; menu MJR Sync dengan endpoint/token/passphrase, status sync terakhir + Sync sekarang. Deploy Worker menunggu pemilik siap.

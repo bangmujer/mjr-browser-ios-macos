@@ -1,4 +1,4 @@
-// MJR Sync via Cloudflare (v1.3.31) — client iOS/Mac mengikuti
+// MJR Sync via Cloudflare (v1.3.32) — client iOS/Mac mengikuti
 // format yang sama persis dengan Windows (MjrSync.cs): Worker
 // pengguna sendiri, payload terenkripsi ujung-ke-ujung, server
 // hanya ciphertext + metadata. Koleksi: bookmarks, passwords,
@@ -8,14 +8,6 @@
 import SwiftUI
 import CryptoKit
 import CommonCrypto
-
-struct MjrSyncEnvelope: Codable {
-    var Version: Int64
-    var UpdatedAtUnixMs: Int64
-    var DeviceId: String
-    var CiphertextBase64: String
-    var SaltBase64: String
-}
 
 enum MjrSyncCrypto {
     static func deriveKey(passphrase: String, salt: Data) -> SymmetricKey? {
@@ -56,7 +48,7 @@ final class MjrSyncEngine: ObservableObject {
 
     private let defaults = UserDefaults.standard
     var endpoint: String {
-        get { defaults.string(forKey: "mjrSyncEndpoint") ?? "" }
+        get { defaults.string(forKey: "mjrSyncEndpoint") ?? "https://mjr-sync.bangmujer20.workers.dev" }
         set { defaults.set(newValue, forKey: "mjrSyncEndpoint") }
     }
     var token: String {
@@ -75,73 +67,109 @@ final class MjrSyncEngine: ObservableObject {
         return v
     }
 
-    private func request(_ method: String, _ path: String, body: Data? = nil) async throws -> (Data, Int) {
+    private func request(_ method: String, _ path: String, body: Data? = nil,
+                         extraHeaders: [String: String] = [:],
+                         authorized: Bool = true) async throws -> (Data, Int, [AnyHashable: Any]) {
         let base = endpoint.hasSuffix("/") ? String(endpoint.dropLast()) : endpoint
         guard let url = URL(string: base + path) else { throw URLError(.badURL) }
         var req = URLRequest(url: url)
         req.httpMethod = method
-        req.setValue(token, forHTTPHeaderField: "X-Sync-Token")
-        req.setValue(deviceId, forHTTPHeaderField: "X-Sync-Device")
-        req.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        if authorized { req.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization") }
+        for (k, v) in extraHeaders { req.setValue(v, forHTTPHeaderField: k) }
         req.httpBody = body
         let (data, response) = try await URLSession.shared.data(for: req)
-        return (data, (response as? HTTPURLResponse)?.statusCode ?? 0)
+        let http = response as? HTTPURLResponse
+        return (data, http?.statusCode ?? 0, http?.allHeaderFields ?? [:])
     }
 
-    /// Sync satu koleksi: ambil remote, bandingkan versi/waktu,
-    /// yang menang diterapkan/didorong. `localPayload` = JSON
-    /// plaintext lokal; `apply` menerima JSON plaintext pemenang.
+    /// Pairing: minta token perangkat ke Worker (sekali), simpan lokal.
+    func pair(deviceName: String) async throws {
+        let body = try JSONSerialization.data(withJSONObject: ["deviceName": deviceName])
+        let (data, code, _) = try await request("POST", "/pair", body: body, authorized: false)
+        guard code == 200,
+              let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let newToken = obj["token"] as? String,
+              let newDevice = obj["deviceId"] as? String else {
+            throw NSError(domain: "MjrSync", code: code,
+                          userInfo: [NSLocalizedDescriptionKey: "Pairing gagal (\(code))"])
+        }
+        token = newToken
+        defaults.set(newDevice, forKey: "mjrSyncDeviceId")
+    }
+
+    /// Sync satu koleksi ke Worker ter-deploy: GET /sync/:name
+    /// (ciphertext biner salt16+AES-GCM, header X-MJR-Version),
+    /// PUT dengan X-MJR-Base-Version; 409 = remote lebih baru,
+    /// tarik dan terapkan (last-write-wins per koleksi).
     func syncCollection(_ name: String, passphrase: String,
                         localPayload: () -> Data,
                         apply: (Data) -> Void) async throws {
-        let (remoteData, code) = try await request("GET", "/v1/collections/\(name)")
-        let localVersion = Int64(defaults.integer(forKey: "mjrSyncVersion"))
-        if code == 200, let remote = try? JSONDecoder().decode(MjrSyncEnvelope.self, from: remoteData) {
-            let localUpdated = Int64(defaults.integer(forKey: "mjrSyncUpdated-\(name)"))
-            let remoteWins = remote.Version > localVersion ||
-                (remote.Version == localVersion && remote.UpdatedAtUnixMs > localUpdated)
-            if remoteWins {
-                guard let cipher = Data(base64Encoded: remote.CiphertextBase64),
-                      let salt = Data(base64Encoded: remote.SaltBase64),
-                      let plain = MjrSyncCrypto.decrypt(cipher, salt: salt, passphrase: passphrase) else {
-                    throw NSError(domain: "MjrSync", code: 1,
-                                  userInfo: [NSLocalizedDescriptionKey: "Dekripsi gagal — passphrase salah?"])
-                }
-                apply(plain)
-                defaults.set(Int(remote.Version), forKey: "mjrSyncVersion")
-                defaults.set(Int(remote.UpdatedAtUnixMs), forKey: "mjrSyncUpdated-\(name)")
-                return
+        let (remoteData, code, headers) = try await request("GET", "/sync/\(name)")
+        let remoteVersion = Int64((headers["x-mjr-version"] as? String) ?? "0") ?? 0
+        let knownVersion = Int64(defaults.integer(forKey: "mjrSyncVersion-\(name)"))
+        if code == 200 && remoteVersion > knownVersion {
+            guard remoteData.count > 16 else {
+                throw NSError(domain: "MjrSync", code: 3,
+                              userInfo: [NSLocalizedDescriptionKey: "Payload sync rusak"])
             }
-        } else if code != 404 {
+            let salt = remoteData.prefix(16)
+            let cipher = remoteData.dropFirst(16)
+            guard let plain = MjrSyncCrypto.decrypt(Data(cipher), salt: Data(salt), passphrase: passphrase) else {
+                throw NSError(domain: "MjrSync", code: 1,
+                              userInfo: [NSLocalizedDescriptionKey: "Dekripsi gagal — passphrase salah?"])
+            }
+            apply(plain)
+            defaults.set(Int(remoteVersion), forKey: "mjrSyncVersion-\(name)")
+            return
+        }
+        guard code == 200 || code == 404 else {
             throw NSError(domain: "MjrSync", code: code,
                           userInfo: [NSLocalizedDescriptionKey: "Server sync menjawab \(code)"])
         }
-        let now = Int64(Date().timeIntervalSince1970 * 1000)
         guard let (cipher, salt) = MjrSyncCrypto.encrypt(localPayload(), passphrase: passphrase) else {
             throw NSError(domain: "MjrSync", code: 2,
                           userInfo: [NSLocalizedDescriptionKey: "Enkripsi gagal"])
         }
-        let envelope = MjrSyncEnvelope(Version: nextVersion(), UpdatedAtUnixMs: now,
-                                       DeviceId: deviceId,
-                                       CiphertextBase64: cipher.base64EncodedString(),
-                                       SaltBase64: salt.base64EncodedString())
-        let (_, putCode) = try await request("PUT", "/v1/collections/\(name)",
-                                             body: JSONEncoder().encode(envelope))
-        guard putCode == 200 || putCode == 201 || putCode == 204 else {
+        var blob = Data(salt)
+        blob.append(cipher)
+        let (putData, putCode, _) = try await request(
+            "PUT", "/sync/\(name)", body: blob,
+            extraHeaders: ["X-MJR-Base-Version": String(max(remoteVersion, knownVersion)),
+                           "Content-Type": "application/octet-stream"])
+        if putCode == 409 {
+            // Remote menang: tarik ulang dan terapkan.
+            let (fresh, freshCode, freshHeaders) = try await request("GET", "/sync/\(name)")
+            let freshVersion = Int64((freshHeaders["x-mjr-version"] as? String) ?? "0") ?? 0
+            if freshCode == 200, fresh.count > 16,
+               let plain = MjrSyncCrypto.decrypt(Data(fresh.dropFirst(16)),
+                                                 salt: Data(fresh.prefix(16)),
+                                                 passphrase: passphrase) {
+                apply(plain)
+                defaults.set(Int(freshVersion), forKey: "mjrSyncVersion-\(name)")
+                return
+            }
+            throw NSError(domain: "MjrSync", code: 409,
+                          userInfo: [NSLocalizedDescriptionKey: "Konflik sync, coba lagi"])
+        }
+        guard putCode == 200 else {
             throw NSError(domain: "MjrSync", code: putCode,
                           userInfo: [NSLocalizedDescriptionKey: "Upload sync gagal (\(putCode))"])
         }
-        defaults.set(Int(now), forKey: "mjrSyncUpdated-\(name)")
+        if let obj = try? JSONSerialization.jsonObject(with: putData) as? [String: Any],
+           let version = obj["version"] as? Int {
+            defaults.set(version, forKey: "mjrSyncVersion-\(name)")
+        }
     }
 
     func syncAll(store: DownloadStore, passphrase: String) async {
-        guard !endpoint.isEmpty, !token.isEmpty, !passphrase.isEmpty else {
-            statusText = "Isi endpoint, token, dan passphrase dulu"
+        guard !endpoint.isEmpty, !passphrase.isEmpty else {
+            statusText = "Isi endpoint dan passphrase dulu"
             return
         }
         isSyncing = true
         defer { isSyncing = false }
         do {
+            if token.isEmpty { try await pair(deviceName: "MJR iOS/Mac") }
             // bookmarks: [{Id, Title, Url}]
             try await syncCollection("bookmarks", passphrase: passphrase, localPayload: {
                 let items = store.browserSettings.bookmarks.map {
@@ -157,7 +185,7 @@ final class MjrSyncEngine: ObservableObject {
                 }
             })
             // readingList: isi mjr-reading-list.json apa adanya
-            try await syncCollection("readingList", passphrase: passphrase, localPayload: {
+            try await syncCollection("reading-list", passphrase: passphrase, localPayload: {
                 (try? JSONEncoder().encode(store.readingList)) ?? Data("[]".utf8)
             }, apply: { data in
                 if let items = try? JSONDecoder().decode([ReadingListItem].self, from: data) {
