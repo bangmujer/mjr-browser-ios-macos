@@ -615,6 +615,8 @@ struct StartPageSectionConfig: Identifiable, Codable, Equatable {
         StartPageSectionConfig(id: "recent"),
         StartPageSectionConfig(id: "frequent"),
         StartPageSectionConfig(id: "recommended"),
+        StartPageSectionConfig(id: "otherDevices"),
+        StartPageSectionConfig(id: "downloads"),
     ]
 
     var title: String {
@@ -626,6 +628,8 @@ struct StartPageSectionConfig: Identifiable, Codable, Equatable {
         case "frequent": return "Sering Dikunjungi"
         case "recommended": return "Rekomendasi"
         case "saran": return "Saran"
+        case "otherDevices": return "Tab Perangkat Lain"
+        case "downloads": return "Unduhan Terakhir"
         default: return id
         }
     }
@@ -638,6 +642,8 @@ struct StartPageSectionConfig: Identifiable, Codable, Equatable {
         case "frequent": return "chart.bar.fill"
         case "recommended": return "sparkles"
         case "saran": return "globe"
+        case "otherDevices": return "laptopcomputer.and.iphone"
+        case "downloads": return "arrow.down.circle"
         default: return "square.grid.2x2"
         }
     }
@@ -827,6 +833,8 @@ struct BrowserSettings: Codable {
     /// Dikunjungi, Rekomendasi), diatur dari tombol Edit di
     /// halaman awal. ID yang tidak dikenal diabaikan saat render.
     var startPageSections: [StartPageSectionConfig] = StartPageSectionConfig.defaults
+    /// Wallpaper halaman awal gaya Safari (id gradien preset; "none" = polos).
+    var startPageWallpaper: String = "none"
     // Ask AI: provider id ("Gemini", "ChatGPT", "Claude", "Muse", "Custom") + model per provider.
     // API keys are NOT stored here — see KeychainHelper in BrowserAI.swift.
     // "Custom" is any OpenAI-compatible chat/completions endpoint (own
@@ -11212,6 +11220,54 @@ struct StartPageView: View {
     }
 
     @ViewBuilder
+    @ViewBuilder
+    private var startPageWallpaperView: some View {
+        switch store.browserSettings.startPageWallpaper {
+        case "aurora":
+            LinearGradient(colors: [Color(red: 0.05, green: 0.35, blue: 0.30), Color(red: 0.10, green: 0.15, blue: 0.45)],
+                           startPoint: .topLeading, endPoint: .bottomTrailing).ignoresSafeArea()
+        case "sunset":
+            LinearGradient(colors: [Color(red: 0.85, green: 0.35, blue: 0.25), Color(red: 0.35, green: 0.15, blue: 0.45)],
+                           startPoint: .topLeading, endPoint: .bottomTrailing).ignoresSafeArea()
+        case "ocean":
+            LinearGradient(colors: [Color(red: 0.05, green: 0.45, blue: 0.75), Color(red: 0.02, green: 0.15, blue: 0.40)],
+                           startPoint: .topLeading, endPoint: .bottomTrailing).ignoresSafeArea()
+        case "mono":
+            LinearGradient(colors: [Color(white: 0.25), Color(white: 0.05)],
+                           startPoint: .topLeading, endPoint: .bottomTrailing).ignoresSafeArea()
+        default:
+            Color(.systemBackground).ignoresSafeArea()
+        }
+    }
+
+    private var otherDevicesSection: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Label("Tab Perangkat Lain", systemImage: "laptopcomputer.and.iphone")
+                .font(.headline)
+            Text("Tab dari perangkat MJR lain muncul di sini lewat MJR Sync.")
+                .font(.subheadline).foregroundStyle(.secondary)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, 20)
+    }
+
+    private var recentDownloadsSection: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Label("Unduhan Terakhir", systemImage: "arrow.down.circle")
+                .font(.headline)
+            ForEach(store.items.prefix(4)) { item in
+                HStack(spacing: 10) {
+                    Image(systemName: "doc").foregroundStyle(.secondary)
+                    Text(item.fileName).lineLimit(1)
+                    Spacer()
+                }
+                .font(.subheadline)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, 20)
+    }
+
     private func startPageSectionView(_ section: StartPageSectionConfig) -> some View {
         switch section.id {
         case "favorites":
@@ -11226,6 +11282,10 @@ struct StartPageView: View {
             if !frequentItems.isEmpty { frequentSection }
         case "recommended":
             recommendedSection
+        case "otherDevices":
+            otherDevicesSection
+        case "downloads":
+            if !store.items.isEmpty { recentDownloadsSection }
         default:
             EmptyView()
         }
@@ -11285,7 +11345,10 @@ struct StartPageView: View {
                     startSuggestionList
                 } else {
                     ForEach(store.browserSettings.startPageSections) { section in
-                        if section.visible {
+                        // Incognito bersih: seksi data pribadi tidak tampil.
+                        let personal = ["privacy", "reading", "recent", "frequent", "otherDevices", "downloads"]
+                        if section.visible,
+                           !(session.selectedTab?.isIncognito == true && personal.contains(section.id)) {
                             startPageSectionView(section)
                         }
                     }
@@ -11305,7 +11368,7 @@ struct StartPageView: View {
             .padding(.top, 12)
             .padding(.bottom, 140)
         }
-        .background(Color(.systemBackground))
+        .background(startPageWallpaperView)
         .sheet(isPresented: $showingAddBookmark) { AddBookmarkView() }
         .sheet(isPresented: $showingVoiceSearch) { VoiceSearchSheet { text in query = text; submitSearch() } }
         .sheet(isPresented: $showingQRScanner) { QRScannerView { code in handlePastedOrScannedText(code) } }
@@ -11885,6 +11948,21 @@ struct CustomizeStartPageView: View {
                 } footer: {
                     Text("Matikan seksi untuk menyembunyikannya dari halaman awal. Seret gagang di kanan untuk mengubah urutan tampilnya.")
                 }
+                Section("Wallpaper") {
+                    ForEach([("none", "Polos"), ("aurora", "Aurora"), ("sunset", "Senja"), ("ocean", "Samudra"), ("mono", "Mono")], id: \.0) { option in
+                        Button {
+                            store.browserSettings.startPageWallpaper = option.0
+                        } label: {
+                            HStack {
+                                Text(option.1).foregroundStyle(.primary)
+                                Spacer()
+                                if store.browserSettings.startPageWallpaper == option.0 {
+                                    Image(systemName: "checkmark").foregroundStyle(Color.mjrAccent)
+                                }
+                            }
+                        }
+                    }
+                }
             }
             .environment(\.editMode, .constant(EditMode.active))
             .navigationTitle("Sesuaikan Laman Mulai")
@@ -11899,6 +11977,7 @@ struct CustomizeStartPageView: View {
                 }
             }
             .onChange(of: store.browserSettings.startPageSections) { _ in store.saveBrowserSettings() }
+            .onChange(of: store.browserSettings.startPageWallpaper) { _ in store.saveBrowserSettings() }
         }
     }
 }
