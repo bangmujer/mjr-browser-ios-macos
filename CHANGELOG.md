@@ -1,6 +1,6 @@
 ## [1.3.36] - 2026-12-15
 
-- Fix build v1.3.35: atribut @ViewBuilder ganda di wallpaper halaman awal dihapus (error Catalyst arm64 + IPA).
+- Perbaikan build v1.3.35 (Catalyst #376 arm64 gagal compile, exit 65): @ViewBuilder ganda di startPageWallpaperView (Browser.swift:11222-11223, error 'only one result builder attribute can be attached to a declaration') dicabut satu, dan startPageSectionView diberi @ViewBuilder yang hilang (error 'function declares an opaque return type, but has no return statements') karena switch+if di dalamnya butuh result builder. Isi v1.3.35 (halaman awal Safari) tidak berubah.
 
 ## [1.3.35] - 2026-12-15
 
