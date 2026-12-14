@@ -11220,7 +11220,6 @@ struct StartPageView: View {
     }
 
     @ViewBuilder
-    @ViewBuilder
     private var startPageWallpaperView: some View {
         switch store.browserSettings.startPageWallpaper {
         case "aurora":
