@@ -7997,6 +7997,7 @@ struct BrowserView: View {
     @State private var findQuery = ""
     @State private var findCount = 0
     @State private var showingReadingList = false
+    @State private var showingSyncSheet = false
     @State private var showingMenuSheet = false
     @State private var showingSettingsSheet = false
     // v1.3.0: Bagikan lewat sheet SwiftUI. Cara lama (present
@@ -8665,6 +8666,7 @@ struct BrowserView: View {
             MenuGridItem(label: "Tambah favorit", systemImage: "star", isEnabled: !isStart) { addCurrentToBookmarks() },
             MenuGridItem(label: "Mode Desktop", systemImage: "desktopcomputer", isActive: isDesktopUA) { toggleDesktopUA() },
             MenuGridItem(label: "Pengaturan", systemImage: "gearshape") { showingSettingsSheet = true },
+            MenuGridItem(label: "MJR Sync", systemImage: "arrow.triangle.2.circlepath") { showingSyncSheet = true },
             MenuGridItem(label: "Atur Menu", systemImage: "slider.horizontal.3", keepsSheetOpen: true) { isCustomizingMenu = true },
         ]
 
@@ -9560,6 +9562,7 @@ struct BrowserView: View {
                 .mjrSheetGlass()
                 .scrollContentBackground(.hidden)
         }
+        .sheet(isPresented: $showingSyncSheet) { MjrSyncView(store: store) }
     }
 
     var body: some View {
