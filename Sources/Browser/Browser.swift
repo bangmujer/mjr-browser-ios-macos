@@ -11267,6 +11267,7 @@ struct StartPageView: View {
         .padding(.horizontal, 20)
     }
 
+    @ViewBuilder
     private func startPageSectionView(_ section: StartPageSectionConfig) -> some View {
         switch section.id {
         case "favorites":
