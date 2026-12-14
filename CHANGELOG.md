@@ -1,3 +1,7 @@
+## [1.3.34] - 2026-12-15
+
+- CI Mac: smoke test + screenshot di runner macOS (job merge-dmg Catalyst) — app hasil build dijalankan, proses harus hidup 12 detik, screenshot halaman awal diunggah sebagai artefak workflow mac-screenshots (bukan aset rilis). Kegagalan launch/crash menggagalkan job dengan log crash.
+
 ## [1.3.33] - 2026-12-15
 
 - Perbaikan build Mac Native (run #253 v1.3.32 gagal): MjrSync.swift dicabut dari target MJRBrowserNative di project.yml. Penyebab: file itu memakai DownloadStore/BrowserBookmark/ReadingListItem/BrowserHistoryEntry yang hanya ada di target iOS/Catalyst, jadi compile Native error 'cannot find type in scope' di arm64 dan Intel. MJR Sync tetap jalan di iOS dan Mac Catalyst; sync untuk Mac Native menyusul setelah diadaptasi ke store Native sendiri (UI Native memang belum punya menu sync).
