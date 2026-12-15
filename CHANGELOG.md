@@ -1,3 +1,7 @@
+## [1.3.45] - 2026-12-15
+
+- Perbaikan smoke Native lanjutan (run #267 v1.3.44: layout symlink CEF + codesign verify sudah OK, tapi proses tetap mati <15 detik): log stderr yang kini tertangkap menunjukkan penyebab sebenarnya — proses GPU Chromium gagal launch di runner CI yang tidak punya GPU usable (`GPU process launch failed: error_code=1003` berulang sampai `GPU process isn't usable. Goodbye.`, proses network ikut crash). Smoke sekarang meluncurkan app dengan rendering software (`--disable-gpu --disable-gpu-sandbox --use-angle=swiftshader`, hanya untuk smoke CI; app terkirim tidak berubah dan tetap memakai GPU asli di Mac user), dan tanda tangan ad-hoc inside-out kini mempertahankan entitlements helper CEF (`--preserve-metadata=entitlements`) agar tidak terstrip saat re-sign.
+
 ## [1.3.44] - 2026-12-15
 
 - Perbaikan smoke Native (run #266 v1.3.43 gagal: proses mati <15 detik, tanpa crash report): penyebabnya transfer artefak zip mengubah symlink CEF menjadi salinan nyata, sehingga `Chromium Embedded Framework.framework` punya `Versions/Current` + biner/Resources salinan di samping `Versions/A` dan codesign menolak bundle ("bundle format is ambiguous"). Sekarang layout symlink CEF dipaksa kanonis sebelum DMG dibuat (DMG terkirim ikut benar), tanda tangan ad-hoc dilakukan inside-out tanpa `--deep` (helper, framework CEF, lalu app) + verifikasi, dan stdout/stderr launch ditangkap ke artefak screenshot agar kegagalan berikutnya meninggalkan bukti.
