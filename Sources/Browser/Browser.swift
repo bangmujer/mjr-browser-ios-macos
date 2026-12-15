@@ -11411,7 +11411,9 @@ struct StartPageView: View {
                 // underneath them.
                 Spacer().frame(height: 8)
             }
-            .padding(.top, 12)
+            // Mac: clearance di bawah floating pill + strip tab
+            // supaya searchbar tidak ketimpa pil (v1.3.39).
+            .padding(.top, MacSupport.isMac ? 116 : 12)
             .padding(.bottom, 140)
         }
         .background(startPageWallpaperView)
