@@ -1,3 +1,7 @@
+## [1.3.39] - 2026-12-15
+
+- Searchbar halaman awal di Mac tidak lagi ketimpa floating pill: clearance atas 116pt di bawah pill + strip tab.
+
 ## [1.3.38] - 2026-12-15
 
 - Strip tab pil Safari dipindah ke layout Mac yang benar: rapat di bawah floating pill atas (sebelumnya di stack iPhone sehingga tidak tampil di Mac, terbukti screenshot CI v1.3.37).
