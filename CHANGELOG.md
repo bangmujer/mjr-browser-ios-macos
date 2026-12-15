@@ -1,3 +1,7 @@
+## [1.3.40] - 2026-12-15
+
+- Smoke test + screenshot app Native Mac di CI (artefak mac-native-screenshots), sama seperti Catalyst.
+
 ## [1.3.39] - 2026-12-15
 
 - Searchbar halaman awal di Mac tidak lagi ketimpa floating pill: clearance atas 116pt di bawah pill + strip tab.
