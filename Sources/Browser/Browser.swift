@@ -7053,6 +7053,11 @@ struct BrowserWebView: UIViewRepresentable {
         // Imported WebExtension resources (mjrext://<extId>/<path>).
         // Registered once per configuration, before the web view exists.
         config.setURLSchemeHandler(MJRExtensionResourceHandler.shared, forURLScheme: "mjrext")
+        // v1.3.42: kunci mode konten sejak awal — iPhone selalu
+        // mobile, Mac desktop; tanpa ini halaman (mis. GitHub)
+        // sempat render layout desktop saat refresh lalu lompat
+        // ke mobile.
+        config.defaultWebpagePreferences.preferredContentMode = MacSupport.isMac ? .desktop : .mobile
         config.allowsInlineMediaPlayback = true
         config.mediaTypesRequiringUserActionForPlayback = []
         config.allowsPictureInPictureMediaPlayback = settings.pictureInPicture
@@ -7430,7 +7435,17 @@ struct BrowserWebView: UIViewRepresentable {
         }
 
         func webView(_ webView: WKWebView, decidePolicyFor navigationAction: WKNavigationAction,
-                     decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
+                     preferences: WKWebpagePreferences,
+                     decisionHandler: @escaping (WKNavigationActionPolicy, WKWebpagePreferences) -> Void) {
+            // Mode konten per situs: desktop hanya bila mode desktop
+            // situs itu dinyalakan user; selain itu mobile di iPhone.
+            if !MacSupport.isMac {
+                let host = navigationAction.request.url?.host
+                preferences.preferredContentMode = (host.map { session.latestSettings.isSiteDesktopMode(for: $0) } == true) ? .desktop : .mobile
+            }
+            let decide: (WKNavigationActionPolicy) -> Void = { policy in
+                decisionHandler(policy, preferences)
+            }
             // Ad-host navigation block: SnapSave-style pages arm a global
             // click listener (or a disguised link) that opens an ad host
             // in a new window / takes over the tab. WebKit reports those
@@ -7441,7 +7456,7 @@ struct BrowserWebView: UIViewRepresentable {
             if session.latestSettings.adBlockEnabled,
                let destHost = navigationAction.request.url?.host,
                AdBlockRules.isAdHost(destHost) {
-                decisionHandler(.cancel)
+                decide(.cancel)
                 return
             }
             // HTTPS-Only mode (Firefox): upgrade http:// main-frame
@@ -7454,7 +7469,7 @@ struct BrowserWebView: UIViewRepresentable {
                 var comps = URLComponents(url: url, resolvingAgainstBaseURL: false)
                 comps?.scheme = "https"
                 if let https = comps?.url {
-                    decisionHandler(.cancel)
+                    decide(.cancel)
                     webView.load(URLRequest(url: https))
                     return
                 }
@@ -7470,14 +7485,14 @@ struct BrowserWebView: UIViewRepresentable {
                    navigationAction.navigationType != .linkActivated,
                    url.host != webView.url?.host,
                    !Self.isFileURL(url) {
-                    decisionHandler(.cancel)
+                    decide(.cancel)
                     return
                 }
                 webView.load(URLRequest(url: url))
-                decisionHandler(.cancel)
+                decide(.cancel)
                 return
             }
-            decisionHandler(.allow)
+            decide(.allow)
         }
 
         func webView(_ webView: WKWebView, createWebViewWith configuration: WKWebViewConfiguration,
