@@ -1,3 +1,8 @@
+## [1.3.43] - 2026-12-15
+
+- Ikon aplikasi Mac dari logo README: ikon idiom mac semua ukuran + AppIcon terpasang di target Native (sebelumnya kosong di Dock/launcher).
+- Smoke test iOS Simulator di CI (install, launch, screenshot halaman awal) + fix launch smoke Native (chmod/xattr/ad-hoc sign).
+
 ## [1.3.42] - 2026-12-15
 
 - Halaman tidak lagi sempat render layout desktop saat refresh di iPhone (mis. GitHub): mode konten dikunci mobile sejak awal, desktop hanya untuk situs yang mode desktopnya dinyalakan.
