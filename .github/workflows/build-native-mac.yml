@@ -147,6 +147,42 @@ jobs:
             ls -la "$FW" "$FW/Versions"
             broken=$(find "$APP" -type l ! -exec test -e {} \; -print)
             [ -z "$broken" ] || { echo "error: broken symlinks in $APP:"; echo "$broken" >&2; exit 1; }
+            # v1.3.46: sign the WHOLE bundle ad hoc, inside-out, BEFORE the
+            # DMG is made. The build jobs run with CODE_SIGNING_ALLOWED=NO,
+            # so the shipped app was unsigned and only the smoke copy got
+            # re-signed (helpers/framework/app, but not the nested dylibs
+            # the helpers load: libcef_sandbox.dylib + the CefSwift helper
+            # startup library). Chromium's macOS sandbox depends on bundle
+            # identity and consistent signing across the app and all five
+            # helpers (CefSwift docs/sandbox.md); with inconsistent signing
+            # every helper died at launch in #267/#268 (GPU + network,
+            # "GPU process launch failed: error_code=1003" until FATAL,
+            # even with --disable-gpu software rendering, codesign verify
+            # OK, no crash report). Also restore +x on every executable:
+            # artifact zip transfer is not guaranteed to keep it, and a
+            # helper without +x fails to launch the same way. Entitlements
+            # are preserved so helper entitlements are not stripped.
+            chmod +x "$APP/Contents/MacOS/"* 2>/dev/null || true
+            for HELPER in "$APP/Contents/Frameworks/"*.app; do
+              [ -d "$HELPER" ] || continue
+              chmod +x "$HELPER/Contents/MacOS/"* 2>/dev/null || true
+            done
+            [ -f "$APP/Contents/Helpers/mjr-native-host" ] && chmod +x "$APP/Contents/Helpers/mjr-native-host" || true
+            find "$APP/Contents" -name "*.dylib" -type f -print0 | while IFS= read -r -d '' LIB; do
+              echo "codesign dylib: $LIB"
+              codesign --force --sign - "$LIB" || exit 1
+            done
+            for HELPER in "$APP/Contents/Frameworks/"*.app; do
+              [ -d "$HELPER" ] || continue
+              echo "codesign helper: $HELPER"
+              codesign --force --sign - --preserve-metadata=entitlements "$HELPER" || { echo "error: codesign helper gagal: $HELPER" >&2; exit 1; }
+            done
+            codesign --force --sign - --preserve-metadata=entitlements "$FW" || { echo "error: codesign CEF framework gagal" >&2; exit 1; }
+            if [ -f "$APP/Contents/Helpers/mjr-native-host" ]; then
+              codesign --force --sign - "$APP/Contents/Helpers/mjr-native-host" || { echo "error: codesign mjr-native-host gagal" >&2; exit 1; }
+            fi
+            codesign --force --sign - --preserve-metadata=entitlements "$APP" || { echo "error: codesign app gagal" >&2; exit 1; }
+            codesign --verify --deep --strict "$APP" && echo "codesign verify: OK ($APP)" || { echo "error: codesign verify gagal: $APP" >&2; exit 1; }
           done
           # NOTE (v1.2.13 follow-up): hdiutil create failed twice with
           # "Resource busy" on a transient runner glitch (Native run #109
@@ -181,22 +217,20 @@ jobs:
           mkdir -p mac-native-screenshots
           chmod +x "$APP/Contents/MacOS/"* 2>/dev/null || true
           xattr -cr "$APP" || true
-          # v1.3.44: sign inside-out WITHOUT --deep (deprecated; it failed
-          # on the CEF framework in #266 and left a half-signed bundle):
-          # helper apps first, then the CEF framework, then the app.
-          # v1.3.45: preserve entitlements when re-signing. Plain ad-hoc
-          # re-sign strips the CEF helpers' entitlements; in #267 the GPU
-          # and network helper processes then died instantly
-          # ("GPU process launch failed: error_code=1003" x5 ->
-          # "GPU process isn't usable. Goodbye.") even though codesign
-          # verify was OK.
+          # v1.3.46: no re-sign here any more — the package step already
+          # signed the whole bundle inside-out before making the DMG, so
+          # the smoke launches exactly what ships. Dump signing evidence
+          # (helper permissions, entitlements) so a launch death is
+          # diagnosable from the log alone.
+          echo "--- helper executables ---"
+          ls -l "$APP/Contents/Frameworks/"*.app/Contents/MacOS/ 2>/dev/null || true
+          echo "--- codesign app ---"
+          codesign -dv "$APP" 2>&1 | head -20 || true
           for HELPER in "$APP/Contents/Frameworks/"*.app; do
             [ -d "$HELPER" ] || continue
-            echo "codesign helper: $HELPER"
-            codesign --force --sign - --preserve-metadata=entitlements "$HELPER" || echo "warning: codesign helper gagal: $HELPER" >&2
+            echo "--- entitlements: $HELPER ---"
+            codesign -d --entitlements - "$HELPER" 2>/dev/null | head -30 || true
           done
-          codesign --force --sign - --preserve-metadata=entitlements "$APP/Contents/Frameworks/Chromium Embedded Framework.framework" || echo "warning: codesign CEF framework gagal" >&2
-          codesign --force --sign - --preserve-metadata=entitlements "$APP" || echo "warning: codesign app gagal" >&2
           codesign --verify --deep --strict "$APP" && echo "codesign verify: OK" || echo "warning: codesign verify gagal (lihat di atas)" >&2
           # Capture stdout/stderr so a launch death leaves evidence
           # (v1.3.43 died with no crash report at all).
