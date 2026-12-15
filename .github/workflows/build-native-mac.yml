@@ -123,8 +123,28 @@ jobs:
           cp -R "$INTEL_APP" build/dmg-intel/
           for APP in "build/dmg-arm64/$APP_NAME" "build/dmg-intel/$APP_NAME"; do
             FW="$APP/Contents/Frameworks/Chromium Embedded Framework.framework"
-            [ -e "$FW/Chromium Embedded Framework" ] || ln -s "Versions/Current/Chromium Embedded Framework" "$FW/Chromium Embedded Framework"
-            [ -e "$FW/Versions/Current" ] || ln -s "A" "$FW/Versions/Current"
+            # v1.3.44: artifact zip transfer DEREFERENCES symlinks into
+            # real copies, so the old "[ -e ... ] || ln -s" restore never
+            # fired: CEF.framework ended up with a copied Versions/Current
+            # directory + copied top-level binary/Resources next to
+            # Versions/A. codesign then rejects the bundle ("bundle format
+            # is ambiguous (could be app or framework)", Native #266
+            # v1.3.43) and the app dies at launch. Force the canonical CEF
+            # layout: drop the dereferenced copies (Versions/A is the real
+            # payload) and recreate the symlinks, BEFORE the DMG is made
+            # so the shipped DMG is fixed too, not just the smoke copy.
+            if [ -d "$FW/Versions/A" ]; then
+              rm -rf "$FW/Versions/Current"
+              ln -s "A" "$FW/Versions/Current"
+              for item in "Chromium Embedded Framework" Resources Libraries; do
+                if [ -e "$FW/Versions/A/$item" ]; then
+                  rm -rf "$FW/$item"
+                  ln -s "Versions/Current/$item" "$FW/$item"
+                fi
+              done
+            fi
+            echo "--- CEF framework layout: $APP ---"
+            ls -la "$FW" "$FW/Versions"
             broken=$(find "$APP" -type l ! -exec test -e {} \; -print)
             [ -z "$broken" ] || { echo "error: broken symlinks in $APP:"; echo "$broken" >&2; exit 1; }
           done
@@ -161,11 +181,25 @@ jobs:
           mkdir -p mac-native-screenshots
           chmod +x "$APP/Contents/MacOS/"* 2>/dev/null || true
           xattr -cr "$APP" || true
-          codesign --force --deep --sign - "$APP" || true
-          open "$APP" || { echo "error: app Native gagal launch" >&2; exit 1; }
+          # v1.3.44: sign inside-out WITHOUT --deep (deprecated; it failed
+          # on the CEF framework in #266 and left a half-signed bundle):
+          # helper apps first, then the CEF framework, then the app.
+          for HELPER in "$APP/Contents/Frameworks/"*.app; do
+            [ -d "$HELPER" ] || continue
+            echo "codesign helper: $HELPER"
+            codesign --force --sign - "$HELPER" || echo "warning: codesign helper gagal: $HELPER" >&2
+          done
+          codesign --force --sign - "$APP/Contents/Frameworks/Chromium Embedded Framework.framework" || echo "warning: codesign CEF framework gagal" >&2
+          codesign --force --sign - "$APP" || echo "warning: codesign app gagal" >&2
+          codesign --verify --deep --strict "$APP" && echo "codesign verify: OK" || echo "warning: codesign verify gagal (lihat di atas)" >&2
+          # Capture stdout/stderr so a launch death leaves evidence
+          # (v1.3.43 died with no crash report at all).
+          open --stdout "$PWD/mac-native-screenshots/native-stdout.log" --stderr "$PWD/mac-native-screenshots/native-stderr.log" "$APP" || { echo "error: app Native gagal launch" >&2; exit 1; }
           sleep 15
           if ! pgrep -f "MJR Browser" >/dev/null; then
             echo "error: proses Native mati dalam 15 detik (crash saat launch)" >&2
+            echo "--- native-stdout.log ---"; cat mac-native-screenshots/native-stdout.log 2>/dev/null || true
+            echo "--- native-stderr.log ---"; cat mac-native-screenshots/native-stderr.log 2>/dev/null || true
             ls -lt ~/Library/Logs/DiagnosticReports/ 2>/dev/null | head -5 || true
             cat ~/Library/Logs/DiagnosticReports/*MJR* 2>/dev/null | head -80 || true
             exit 1
