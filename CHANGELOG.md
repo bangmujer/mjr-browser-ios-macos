@@ -1,3 +1,7 @@
+## [1.3.37] - 2026-12-15
+
+- Strip tab pil compact ala Safari Tahoe di Mac: pil tab melayang rapat di atas address pill, aktif kaca menonjol, tidak aktif transparan, favicon+judul+tutup di dalam pil, + tab baru di ujung, overflow scroll halus.
+
 ## [1.3.36] - 2026-12-15
 
 - Perbaikan build v1.3.35 (Catalyst #376 arm64 gagal compile, exit 65): @ViewBuilder ganda di startPageWallpaperView (Browser.swift:11222-11223, error 'only one result builder attribute can be attached to a declaration') dicabut satu, dan startPageSectionView diberi @ViewBuilder yang hilang (error 'function declares an opaque return type, but has no return statements') karena switch+if di dalamnya butuh result builder. Isi v1.3.35 (halaman awal Safari) tidak berubah.

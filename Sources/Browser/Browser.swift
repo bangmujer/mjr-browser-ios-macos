@@ -9096,6 +9096,9 @@ struct BrowserView: View {
             if !addressSuggestions.isEmpty {
                 addressSuggestionList
             }
+            if MacSupport.isMac && !session.chromeCollapsed && !session.selectedTabYTMixOpen {
+                compactTabStrip
+            }
             floatingNavBar
         }
         // Lift the chrome above the tab bar by the real bottom
@@ -9592,6 +9595,51 @@ struct BrowserView: View {
     // The chrome icons use .primary, not the accent tint: they must
     // read on both dark and light backgrounds (white on dark, black
     // on light) instead of staying fixed blue in every theme.
+    /// Strip tab pil compact ala Safari Tahoe (v1.3.37): pil tab
+    /// melayang rapat di atas address pill, aktif kaca menonjol,
+    /// tidak aktif transparan, + di ujung, overflow scroll halus.
+    private var compactTabStrip: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 6) {
+                ForEach(session.tabs) { tab in
+                    let active = tab.id == session.selectedID
+                    HStack(spacing: 6) {
+                        FaviconView(host: tab.host, size: 14, isPrivate: tab.isIncognito)
+                        Text(tab.displayTitle)
+                            .font(.caption.weight(active ? .semibold : .regular))
+                            .lineLimit(1)
+                        Button { session.closeTab(tab.id) } label: {
+                            Image(systemName: "xmark")
+                                .font(.system(size: 8, weight: .bold))
+                        }
+                        .buttonStyle(.plain)
+                        .opacity(active ? 0.8 : 0.45)
+                    }
+                    .padding(.horizontal, 10).padding(.vertical, 6)
+                    .frame(maxWidth: 180)
+                    .background {
+                        if active {
+                            Capsule().fill(.clear).mjrGlassCapsule()
+                        } else {
+                            Capsule().fill(Color.primary.opacity(0.06))
+                        }
+                    }
+                    .overlay(Capsule().stroke(Color.mjrBorder.opacity(active ? 1 : 0.4), lineWidth: 1))
+                    .onTapGesture { session.selectedID = tab.id }
+                }
+                Button { session.newTab() } label: {
+                    Image(systemName: "plus")
+                        .font(.caption.weight(.semibold))
+                        .frame(width: 26, height: 26)
+                        .background { Circle().fill(.clear).mjrGlassDisc() }
+                }
+                .buttonStyle(.plain)
+            }
+            .padding(.horizontal, 12)
+        }
+        .frame(maxWidth: .infinity)
+    }
+
     private var floatingNavBar: some View {
         HStack(spacing: 10) {
             // v1.3.30 (permintaan user): dialog Mix/deskripsi YouTube
