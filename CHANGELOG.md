@@ -1,3 +1,7 @@
+## [1.3.44] - 2026-12-15
+
+- Perbaikan smoke Native (run #266 v1.3.43 gagal: proses mati <15 detik, tanpa crash report): penyebabnya transfer artefak zip mengubah symlink CEF menjadi salinan nyata, sehingga `Chromium Embedded Framework.framework` punya `Versions/Current` + biner/Resources salinan di samping `Versions/A` dan codesign menolak bundle ("bundle format is ambiguous"). Sekarang layout symlink CEF dipaksa kanonis sebelum DMG dibuat (DMG terkirim ikut benar), tanda tangan ad-hoc dilakukan inside-out tanpa `--deep` (helper, framework CEF, lalu app) + verifikasi, dan stdout/stderr launch ditangkap ke artefak screenshot agar kegagalan berikutnya meninggalkan bukti.
+
 ## [1.3.43] - 2026-12-15
 
 - Ikon aplikasi Mac dari logo README: ikon idiom mac semua ukuran + AppIcon terpasang di target Native (sebelumnya kosong di Dock/launcher).
