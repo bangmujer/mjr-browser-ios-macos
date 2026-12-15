@@ -8120,8 +8120,9 @@ struct BrowserView: View {
                 .padding(.bottom, 10)
             }
             .overlay(alignment: .top) {
-                VStack(spacing: 8) {
+                VStack(spacing: 6) {
                     macFloatingPill
+                    compactTabStrip
                     if showingFind { findBar }
                     if !addressSuggestions.isEmpty {
                         addressSuggestionList
@@ -9095,9 +9096,6 @@ struct BrowserView: View {
             }
             if !addressSuggestions.isEmpty {
                 addressSuggestionList
-            }
-            if MacSupport.isMac && !session.chromeCollapsed && !session.selectedTabYTMixOpen {
-                compactTabStrip
             }
             floatingNavBar
         }

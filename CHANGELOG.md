@@ -1,3 +1,7 @@
+## [1.3.38] - 2026-12-15
+
+- Strip tab pil Safari dipindah ke layout Mac yang benar: rapat di bawah floating pill atas (sebelumnya di stack iPhone sehingga tidak tampil di Mac, terbukti screenshot CI v1.3.37).
+
 ## [1.3.37] - 2026-12-15
 
 - Strip tab pil compact ala Safari Tahoe di Mac: pil tab melayang rapat di atas address pill, aktif kaca menonjol, tidak aktif transparan, favicon+judul+tutup di dalam pil, + tab baru di ujung, overflow scroll halus.
