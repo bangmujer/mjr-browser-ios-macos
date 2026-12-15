@@ -159,6 +159,9 @@ jobs:
           APP=$(find build/dmg-arm64 -maxdepth 1 -name "*.app" | head -n 1)
           echo "Smoke Native: $APP"
           mkdir -p mac-native-screenshots
+          chmod +x "$APP/Contents/MacOS/"* 2>/dev/null || true
+          xattr -cr "$APP" || true
+          codesign --force --deep --sign - "$APP" || true
           open "$APP" || { echo "error: app Native gagal launch" >&2; exit 1; }
           sleep 15
           if ! pgrep -f "MJR Browser" >/dev/null; then
