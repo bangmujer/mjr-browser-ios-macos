@@ -1,3 +1,7 @@
+## [1.3.42] - 2026-12-15
+
+- Halaman tidak lagi sempat render layout desktop saat refresh di iPhone (mis. GitHub): mode konten dikunci mobile sejak awal, desktop hanya untuk situs yang mode desktopnya dinyalakan.
+
 ## [1.3.41] - 2026-12-15
 
 - MJR Sync: token perangkat tersimpan kini tampil (disamarkan) + tombol Salin; kolom kosong berarti pairing otomatis dan tidak lagi menimpa token tersimpan.
