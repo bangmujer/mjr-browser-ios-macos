@@ -1,3 +1,7 @@
+## [1.3.41] - 2026-12-15
+
+- MJR Sync: token perangkat tersimpan kini tampil (disamarkan) + tombol Salin; kolom kosong berarti pairing otomatis dan tidak lagi menimpa token tersimpan.
+
 ## [1.3.40] - 2026-12-15
 
 - Smoke test + screenshot app Native Mac di CI (artefak mac-native-screenshots), sama seperti Catalyst.
