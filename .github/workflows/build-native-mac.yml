@@ -154,6 +154,34 @@ jobs:
           create_dmg "MJR Browser Native Intel" build/dmg-intel build/MJRBrowser-Native-intel.dmg
           echo "--- DMGs ---"
           ls -lh build/*.dmg
+      - name: Smoke test + screenshot Native (runner macOS)
+        run: |
+          APP=$(find build/dmg-arm64 -maxdepth 1 -name "*.app" | head -n 1)
+          echo "Smoke Native: $APP"
+          mkdir -p mac-native-screenshots
+          open "$APP" || { echo "error: app Native gagal launch" >&2; exit 1; }
+          sleep 15
+          if ! pgrep -f "MJR Browser" >/dev/null; then
+            echo "error: proses Native mati dalam 15 detik (crash saat launch)" >&2
+            ls -lt ~/Library/Logs/DiagnosticReports/ 2>/dev/null | head -5 || true
+            cat ~/Library/Logs/DiagnosticReports/*MJR* 2>/dev/null | head -80 || true
+            exit 1
+          fi
+          echo "Proses Native hidup, ambil screenshot"
+          screencapture -x mac-native-screenshots/01-native-start.png || echo "warning: screencapture gagal"
+          osascript -e 'tell application "System Events" to tell process "MJR Browser" to set frontmost to true' || true
+          sleep 2
+          screencapture -x mac-native-screenshots/02-native-frontmost.png || true
+          ls -lh mac-native-screenshots/
+          osascript -e 'tell application "MJR Browser" to quit' || pkill -f "MJR Browser" || true
+      - name: Upload screenshot Native
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: mac-native-screenshots
+          path: mac-native-screenshots
+          retention-days: 30
+          if-no-files-found: ignore
       - name: Upload arm64 DMG
         uses: actions/upload-artifact@v4
         with:
