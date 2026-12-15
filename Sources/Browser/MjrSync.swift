@@ -241,14 +241,31 @@ struct MjrSyncView: View {
                 Section("Server sync (Cloudflare Worker)") {
                     TextField("URL Worker", text: $endpoint)
                         .autocorrectionDisabled()
-                    SecureField("Token perangkat", text: $token)
-                    SecureField("Passphrase sync", text: $passphrase)
+                    SecureField("Token perangkat (kosong = pairing otomatis)", text: $token)
+                    if !engine.token.isEmpty {
+                        HStack {
+                            Text("Token tersimpan: \(String(engine.token.prefix(6)))…\(String(engine.token.suffix(4)))")
+                                .font(.footnote).foregroundStyle(.secondary)
+                            Spacer()
+                            Button("Salin") {
+                                #if os(iOS)
+                                UIPasteboard.general.string = engine.token
+                                #endif
+                            }
+                            .font(.footnote)
+                        }
+                    }
+                    SecureField("Passphrase sync (pilihan sendiri, sama di semua perangkat)", text: $passphrase)
                 }
                 Section {
                     Button(engine.isSyncing ? "Menyinkronkan…" : "Sync sekarang") {
                         engine.endpoint = endpoint.trimmingCharacters(in: .whitespaces)
-                        engine.token = token.trimmingCharacters(in: .whitespaces)
-                        Task { await engine.syncAll(store: store, passphrase: passphrase) }
+                        let typed = token.trimmingCharacters(in: .whitespaces)
+                        if !typed.isEmpty { engine.token = typed }
+                        Task {
+                            await engine.syncAll(store: store, passphrase: passphrase)
+                            token = engine.token
+                        }
                     }
                     .disabled(engine.isSyncing)
                     Text(engine.statusText).foregroundStyle(.secondary)
