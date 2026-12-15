@@ -2015,7 +2015,11 @@ final class BrowserSession: ObservableObject {
     /// document starts at 100%. Clearing the property restores 100%.
     func applyZoom(to webView: WKWebView) {
         guard let host = webView.url?.host, !host.isEmpty else { return }
-        let scale = zoomScale(for: host)
+        // GitHub di iPhone selalu 100%: zoom situs di bawah 100%
+        // melebarkan lebar layout efektif melewati breakpoint desktop
+        // GitHub, sehingga sidebar desktop tampil sempit di HP.
+        let isGitHubPhone = !MacSupport.isMac && (host == "github.com" || host.hasSuffix(".github.com"))
+        let scale = isGitHubPhone ? 1.0 : zoomScale(for: host)
         if scale == 1.0 {
             webView.evaluateJavaScript("if(document.body){document.body.style.zoom='';}", completionHandler: nil)
         } else {
@@ -2454,7 +2458,14 @@ final class BrowserSession: ObservableObject {
                     // for this host wins (desktop mode, then its own
                     // user-agent choice), then the global preset.
                     let pageHost = webView.url?.host
-                    if compat {
+                    if !MacSupport.isMac, let pageHost,
+                       pageHost == "github.com" || pageHost.hasSuffix(".github.com") {
+                        // GitHub di iPhone selalu mobile (permintaan user):
+                        // mode desktop per situs / preset UA desktop global
+                        // yang tersimpan tidak boleh memaksa layout desktop
+                        // yang sempit di layar HP.
+                        webView.customUserAgent = UserAgentPreset.iphone.uaString
+                    } else if compat {
                         webView.customUserAgent = nil
                     } else if let pageHost, settings.isSiteDesktopMode(for: pageHost) {
                         webView.customUserAgent = UserAgentPreset.mac.uaString
@@ -3048,6 +3059,14 @@ final class BrowserSession: ObservableObject {
             if (p.indexOf('maximum-scale') === 0) continue;
             if (p.indexOf('minimum-scale') === 0) continue;
             kept.push(parts[j].trim());
+          }
+          if (location.hostname === 'github.com' || location.hostname.slice(-11) === '.github.com') {
+            kept = kept.filter(function (p) {
+              var q = p.toLowerCase();
+              return q.indexOf('width') !== 0 && q.indexOf('initial-scale') !== 0;
+            });
+            kept.unshift('initial-scale=1');
+            kept.unshift('width=device-width');
           }
           kept.push('maximum-scale=10');
           kept.push('user-scalable=yes');
@@ -7441,7 +7460,8 @@ struct BrowserWebView: UIViewRepresentable {
             // situs itu dinyalakan user; selain itu mobile di iPhone.
             if !MacSupport.isMac {
                 let host = navigationAction.request.url?.host
-                preferences.preferredContentMode = (host.map { session.latestSettings.isSiteDesktopMode(for: $0) } == true) ? .desktop : .mobile
+                let isGitHub = host.map { $0 == "github.com" || $0.hasSuffix(".github.com") } == true
+                preferences.preferredContentMode = (!isGitHub && host.map { session.latestSettings.isSiteDesktopMode(for: $0) } == true) ? .desktop : .mobile
             }
             let decide: (WKNavigationActionPolicy) -> Void = { policy in
                 decisionHandler(policy, preferences)

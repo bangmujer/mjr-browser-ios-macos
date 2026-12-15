@@ -1,3 +1,8 @@
+## [1.3.48] - 2026-12-15
+
+- GitHub di iPhone selalu tampil mobile: mode konten, user agent, zoom 100%, dan viewport `width=device-width, initial-scale=1` dikunci khusus github.com, mengalahkan mode desktop per situs / preset UA desktop / zoom situs tersimpan yang sebelumnya memaksa layout desktop (sidebar + kolom sempit) di layar HP.
+- Smoke iOS Simulator di CI tidak lagi memblokir penerbitan IPA (retry + diagnostik v1.3.47 tetap jalan, screenshot tetap artefak; kegagalan simulator adalah flake infra, tes perangkat dilakukan manual).
+
 ## [1.3.47] - 2026-12-15
 
 - Perbaikan smoke iOS Simulator di CI (run #795 v1.3.46 gagal dua kali dengan cara berbeda: attempt 1 launch ditolak service delegate SpringBoard `FBSOpenApplicationServiceErrorDomain code=1`, attempt 2 proses sempat ter-launch lalu langsung keluar/crash `code=3` tanpa crash report maupun screenshot — padahal smoke yang sama hijau di run #792-#794 dan tidak ada perubahan kode aplikasi di v1.3.46, jadi ini flake simulator CI, bukan regresi aplikasi; Catalyst + Native v1.3.46 hijau, termasuk smoke Native pertama kali). Smoke sekarang mencoba launch sampai 3 kali (terminate + jeda antar percobaan) dan menyimpan output launch + crash report (`.ips`) + daftar launchctl ke artefak ios-screenshots, sehingga kegagalan asli berikutnya meninggalkan bukti untuk didiagnosis, bukan artefak kosong.
