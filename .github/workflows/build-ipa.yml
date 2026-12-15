@@ -44,12 +44,37 @@ jobs:
           echo "Simulator app: $APP"
           SIM=$(xcrun simctl list devices available | grep -E "iPhone" | head -n 1 | sed -E 's/.*\(([0-9A-F-]{36})\).*/\1/')
           echo "Simulator: $SIM"
+          mkdir -p ios-screenshots
           xcrun simctl boot "$SIM" || true
           xcrun simctl bootstatus "$SIM" -b
           xcrun simctl install "$SIM" "$APP"
-          xcrun simctl launch "$SIM" com.bangmujer.mjrbrowser
+          # Simulator launch on CI is flaky (run #795: attempt 1 launch
+          # denied by SBMainWorkspace, attempt 2 process exited right
+          # after launch, same code that passed smoke in #792-#794).
+          # Retry the launch a few times and keep diagnostics (launch
+          # output + crash reports) in the screenshots artifact so a
+          # genuine crash leaves evidence instead of an empty artifact.
+          LAUNCHED=""
+          for attempt in 1 2 3; do
+            echo "Launch attempt $attempt"
+            if xcrun simctl launch --terminate-running-process "$SIM" com.bangmujer.mjrbrowser 2>&1 | tee "ios-screenshots/launch-attempt-$attempt.txt"; then
+              LAUNCHED=1
+              break
+            fi
+            sleep 10
+            cp ~/Library/Logs/DiagnosticReports/*.ips ios-screenshots/ 2>/dev/null || true
+            xcrun simctl terminate "$SIM" com.bangmujer.mjrbrowser || true
+            sleep 5
+          done
+          if [ -z "$LAUNCHED" ]; then
+            echo "::error::Simulator launch failed after 3 attempts"
+            xcrun simctl spawn "$SIM" launchctl list > ios-screenshots/launchctl.txt 2>&1 || true
+            ls -la ~/Library/Logs/DiagnosticReports/ > ios-screenshots/diagnostic-reports.txt 2>&1 || true
+            cp ~/Library/Logs/DiagnosticReports/*.ips ios-screenshots/ 2>/dev/null || true
+            ls -lh ios-screenshots/
+            exit 1
+          fi
           sleep 12
-          mkdir -p ios-screenshots
           xcrun simctl io "$SIM" screenshot ios-screenshots/01-ios-start.png
           ls -lh ios-screenshots/
       - name: Upload screenshot iOS
