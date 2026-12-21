@@ -1357,6 +1357,80 @@ final class BrowserSession: ObservableObject {
     @Published var pageBackgroundColors: [UUID: Color] = [:]
     @Published var overviewMode: OverviewMode = .tabs
     var webViews: [UUID: WKWebView] = [:]
+    /// Isolated persistent data store for the current incognito
+    /// session (iOS 17+). WebKit refuses OPFS
+    /// (navigator.storage.getDirectory) in a non-persistent store,
+    /// which broke sites that keep generated media in OPFS (Venice)
+    /// in private tabs while the same site worked in a normal tab.
+    /// An identified store is persistent enough for OPFS yet fully
+    /// separate from the default store: cookies/storage never mix
+    /// with normal tabs. It is removed wholesale when the last
+    /// private tab closes; its identifier is registered in
+    /// UserDefaults first, so a crash mid-session leaves a marker
+    /// the next launch sweeps. Trade-off: while the private session
+    /// is open its data sits in that isolated on-disk store, not
+    /// purely in RAM. iOS < 17 keeps the non-persistent store.
+    private var incognitoStoreID: UUID?
+    private var incognitoStore: WKWebsiteDataStore?
+    private static let incognitoStoreIDsKey = "mjr-incognito-store-ids"
+
+    func incognitoWebsiteDataStore() -> WKWebsiteDataStore {
+        if let incognitoStore { return incognitoStore }
+        guard #available(iOS 17.0, *) else { return WKWebsiteDataStore.nonPersistent() }
+        let id = UUID()
+        Self.registerIncognitoStore(id)
+        let store = WKWebsiteDataStore(forIdentifier: id)
+        incognitoStoreID = id
+        incognitoStore = store
+        return store
+    }
+
+    /// Ends the incognito session: drops the isolated store so the
+    /// next private tab starts from a clean one. Removal is async
+    /// with retries; the identifier stays registered until removal
+    /// succeeds, so a failure is retried by the launch sweep.
+    private func endIncognitoSession() {
+        guard let id = incognitoStoreID else { return }
+        incognitoStoreID = nil
+        incognitoStore = nil
+        Self.removeIncognitoStore(id: id)
+    }
+
+    private static func registerIncognitoStore(_ id: UUID) {
+        var ids = UserDefaults.standard.stringArray(forKey: incognitoStoreIDsKey) ?? []
+        if !ids.contains(id.uuidString) { ids.append(id.uuidString) }
+        UserDefaults.standard.set(ids, forKey: incognitoStoreIDsKey)
+    }
+
+    private static func unregisterIncognitoStore(_ id: UUID) {
+        var ids = UserDefaults.standard.stringArray(forKey: incognitoStoreIDsKey) ?? []
+        ids.removeAll { $0 == id.uuidString }
+        UserDefaults.standard.set(ids, forKey: incognitoStoreIDsKey)
+    }
+
+    private static func removeIncognitoStore(id: UUID, attempt: Int = 0) {
+        guard #available(iOS 17.0, *) else { unregisterIncognitoStore(id); return }
+        WKWebsiteDataStore.remove(forIdentifier: id) { error in
+            if error == nil {
+                unregisterIncognitoStore(id)
+            } else if attempt < 2 {
+                // A web view may still be tearing down; retry shortly.
+                DispatchQueue.main.asyncAfter(deadline: .now() + 2) {
+                    removeIncognitoStore(id: id, attempt: attempt + 1)
+                }
+            }
+        }
+    }
+
+    /// Launch sweep: private tabs are never restored, so any
+    /// registered incognito store at launch is an orphan from a
+    /// crash/kill mid-session and is removed before browsing starts.
+    static func sweepOrphanedIncognitoStores() {
+        let ids = UserDefaults.standard.stringArray(forKey: incognitoStoreIDsKey) ?? []
+        for raw in ids {
+            if let id = UUID(uuidString: raw) { removeIncognitoStore(id: id) }
+        }
+    }
     // Pending navigations already handed to a WKWebView: updateUIView must
     // not re-issue load() for them, or bare domains (whose committed URL
     // gains a trailing slash) reload forever and the page never finishes.
@@ -1515,6 +1589,7 @@ final class BrowserSession: ObservableObject {
     @Published var pendingBreakpoint: ForensicEvent?
 
     init() {
+        Self.sweepOrphanedIncognitoStores()
         reloadTabs()
         loadPersistedThumbnails()
     }
@@ -1611,7 +1686,13 @@ final class BrowserSession: ObservableObject {
         // the tab is reset to a fresh start page instead (same behaviour
         // as Chrome closing its last tab).
         if tabs.count == 1, tabs.first?.id == id {
+            let wasIncognito = tabs.first?.isIncognito == true
             resetTab(id)
+            // Closing the only (private) tab ends the incognito
+            // session even though a fresh private start page
+            // replaces it: its isolated store is wiped, the fresh
+            // tab creates a new one when it first loads a page.
+            if wasIncognito { endIncognitoSession() }
             return
         }
         guard tabs.count > 1 else { return }
@@ -1629,6 +1710,7 @@ final class BrowserSession: ObservableObject {
         loadingPending.removeValue(forKey: id)
         lastHistoryURL.removeValue(forKey: id)
         if selectedID == id { selectedID = tabs[max(0, idx - 1)].id }
+        if privateTabs.isEmpty { endIncognitoSession() }
         saveTabs()
     }
 
@@ -7081,9 +7163,11 @@ struct BrowserWebView: UIViewRepresentable {
         config.mediaTypesRequiringUserActionForPlayback = []
         config.allowsPictureInPictureMediaPlayback = settings.pictureInPicture
         if isIncognito {
-            // Private tabs: nothing is persisted — separate process pool and
-            // a non-persistent data store (no cookies, cache or history kept).
-            config.websiteDataStore = WKWebsiteDataStore.nonPersistent()
+            // Private tabs: isolated session data store (see
+            // BrowserSession.incognitoWebsiteDataStore) + separate
+            // process pool. Cookies/storage never mix with normal
+            // tabs, and the store is wiped when the session ends.
+            config.websiteDataStore = session.incognitoWebsiteDataStore()
             config.processPool = WKProcessPool()
         }
         // v1.2.84: nilai proxy dibaca dari appSettings (AppSettings), BUKAN

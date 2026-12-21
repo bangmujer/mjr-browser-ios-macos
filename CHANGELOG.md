@@ -1,3 +1,7 @@
+## [1.3.49] - 2026-12-22
+
+- Mode Samaran sekarang mendukung OPFS: tab samaran memakai data store persisten terisolasi khusus sesi (iOS 17+), bukan lagi non-persisten yang ditolak WebKit untuk `navigator.storage.getDirectory()` — situs yang menyimpan media di OPFS (mis. Venice) yang sebelumnya gagal "Browser not supported" di Samaran kini bisa jalan, sama seperti tab biasa. Cookie/storage samaran tetap tidak nyampur tab biasa; store sesi dihapus total saat tab samaran terakhir ditutup, dan sisa store yatim akibat crash disapu saat app launch berikutnya. Selama sesi Samaran terbuka datanya ada di store terisolasi di disk, bukan murni RAM. iOS di bawah 17 tetap non-persisten seperti sebelumnya. Proxy browsing tetap diterapkan ke store samaran.
+
 ## [1.3.48] - 2026-12-15
 
 - GitHub di iPhone selalu tampil mobile: mode konten, user agent, zoom 100%, dan viewport `width=device-width, initial-scale=1` dikunci khusus github.com, mengalahkan mode desktop per situs / preset UA desktop / zoom situs tersimpan yang sebelumnya memaksa layout desktop (sidebar + kolom sempit) di layar HP.
