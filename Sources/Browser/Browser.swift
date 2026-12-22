@@ -9935,6 +9935,12 @@ struct BrowserView: View {
                 }
                 Button("Mode Baca") { showingSiteInfo = false; openReaderMode() }
                     .disabled(tab?.showsStartPage == true)
+                if !(tab?.host ?? "").isEmpty {
+                    Button("Hapus data situs ini", role: .destructive) {
+                        showingSiteInfo = false
+                        showingClearSiteConfirm = true
+                    }
+                }
             }
             .font(.subheadline)
             .foregroundStyle(.blue)
