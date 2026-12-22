@@ -1,3 +1,7 @@
+## [1.3.52] - 2026-12-23
+
+- File Saya: file IPA/APK/EXE kini menampilkan ikon aplikasi aslinya (ekstraksi + cache yang sama dengan baris unduhan), bukan ikon kategori generik. File lain tidak berubah; paket yang ikonnya tidak terbaca tetap jatuh ke ikon generik.
+
 ## [1.3.51] - 2026-12-22
 
 - Daftar proxy + ganti cepat: proxy yang sedang diisi bisa disimpan sebagai profil di Pengaturan > Jaringan ("Simpan proxy saat ini ke daftar"), lalu diganti sekali ketuk dari menu Privasi & Keamanan > "Ganti proxy" (termasuk pilihan Langsung/tanpa proxy, tanda centang di yang aktif, geser untuk hapus profil). Halaman aktif dimuat ulang sesudah ganti. Profil disimpan terpisah dari skema pengaturan lama.
