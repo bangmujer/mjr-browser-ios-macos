@@ -1,3 +1,7 @@
+## [1.3.51] - 2026-12-22
+
+- Daftar proxy + ganti cepat: proxy yang sedang diisi bisa disimpan sebagai profil di Pengaturan > Jaringan ("Simpan proxy saat ini ke daftar"), lalu diganti sekali ketuk dari menu Privasi & Keamanan > "Ganti proxy" (termasuk pilihan Langsung/tanpa proxy, tanda centang di yang aktif, geser untuk hapus profil). Halaman aktif dimuat ulang sesudah ganti. Profil disimpan terpisah dari skema pengaturan lama.
+
 ## [1.3.50] - 2026-12-22
 
 - Hapus data situs tertentu: menu Situs Ini (dan menu Mac) sekarang punya "Hapus data situs ini" untuk situs yang sedang dibuka — cookie domain itu, local/session storage, IndexedDB, Cache Storage, service worker, dan OPFS origin itu dihapus dari data store tab aktif (biasa maupun Samaran), lalu halaman dimuat ulang. Data situs lain tidak disentuh; pengguna keluar dari akun di situs itu. Ada dialog konfirmasi menyebut nama situsnya dulu.
