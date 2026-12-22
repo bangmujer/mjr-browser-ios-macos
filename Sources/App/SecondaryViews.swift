@@ -181,6 +181,7 @@ struct SettingsView: View {
     var showsDoneButton: Bool = true
     var focus: SettingsFocus? = nil
     @State private var settingsQuery = ""
+    @State private var proxyProfiles: [ProxyProfile] = ProxyProfiles.load()
     @State private var editingDebrid: DebridService?
     @State private var debridDraft = ""
     @State private var debridTick = 0
@@ -290,6 +291,33 @@ struct SettingsView: View {
                     TextField("Proxy host", text: $store.settings.proxyHost)
                     IntField("Proxy port", value: $store.settings.proxyPort, in: 1...65535)
                     Text("Tab browser juga lewat proxy ini (butuh iOS 17+; di bawah itu hanya download yang lewat proxy). Kalau proxy tidak terjangkau, halaman gagal dimuat — tidak dibypass diam-diam.").font(.caption).foregroundStyle(.secondary)
+                    Button("Simpan proxy saat ini ke daftar") {
+                        proxyProfiles = ProxyProfiles.addCurrent(type: store.settings.proxyType, host: store.settings.proxyHost, port: store.settings.proxyPort)
+                    }
+                    .disabled(store.settings.proxyHost.trimmingCharacters(in: .whitespaces).isEmpty)
+                    ForEach(proxyProfiles) { profile in
+                        Button {
+                            store.settings.proxyType = profile.type
+                            store.settings.proxyHost = profile.host
+                            store.settings.proxyPort = profile.port
+                            store.settings.proxyEnabled = true
+                        } label: {
+                            HStack {
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(profile.label).foregroundStyle(.primary)
+                                    Text(profile.detail).font(.caption).foregroundStyle(.secondary)
+                                }
+                                Spacer()
+                                if store.settings.proxyEnabled && store.settings.proxyHost == profile.host && store.settings.proxyPort == profile.port && store.settings.proxyType == profile.type {
+                                    Image(systemName: "checkmark").foregroundStyle(.blue)
+                                }
+                            }
+                        }
+                    }
+                    .onDelete { offsets in
+                        proxyProfiles.remove(atOffsets: offsets)
+                        ProxyProfiles.save(proxyProfiles)
+                    }
                     TextField("Custom DNS (stored only)", text: $store.settings.customDNS)
                     Text("iOS URLSession cannot override DNS per app, so a custom DNS value is stored for reference only and does not change resolution.").font(.caption).foregroundStyle(.secondary)
                 }
