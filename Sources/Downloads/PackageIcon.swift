@@ -403,3 +403,44 @@ struct PackageIconView: View {
         if let data, let image = UIImage(data: data) { icon = image }
     }
 }
+
+/// Ikon paket untuk baris File Saya (v1.3.52): file IPA/APK/EXE
+/// di mana pun lokasinya menampilkan ikon aplikasi aslinya, sama
+/// seperti baris unduhan. Ekstraksi di background + cache disk
+/// yang sama; gagal/tidak didukung -> ikon kategori generik.
+struct FilePackageIconView: View {
+    var url: URL
+    var size: CGFloat = 52
+    var fallbackSymbol: String
+    var fallbackTint: Color
+    @State private var icon: UIImage?
+
+    var body: some View {
+        ZStack {
+            if let icon {
+                Image(uiImage: icon)
+                    .resizable()
+                    .scaledToFill()
+                    .frame(width: size, height: size)
+                    .clipShape(RoundedRectangle(cornerRadius: size * 0.27))
+            } else {
+                RoundedRectangle(cornerRadius: size * 0.27)
+                    .fill(Color.mjrSurfaceMuted)
+                    .frame(width: size, height: size)
+                Image(systemName: fallbackSymbol)
+                    .font(.system(size: size * 0.46, weight: .semibold))
+                    .foregroundStyle(fallbackTint)
+            }
+        }
+        .task(id: url.path) { await load() }
+    }
+
+    private func load() async {
+        guard PackageIcon.supportedExtensions.contains(url.pathExtension.lowercased()) else { return }
+        let fileURL = url
+        let data = await Task.detached(priority: .utility) {
+            PackageIcon.cachedIconData(for: fileURL)
+        }.value
+        if let data, let image = UIImage(data: data) { icon = image }
+    }
+}
