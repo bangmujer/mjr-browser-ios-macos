@@ -1,3 +1,7 @@
+## [1.3.50] - 2026-12-22
+
+- Hapus data situs tertentu: menu Situs Ini (dan menu Mac) sekarang punya "Hapus data situs ini" untuk situs yang sedang dibuka — cookie domain itu, local/session storage, IndexedDB, Cache Storage, service worker, dan OPFS origin itu dihapus dari data store tab aktif (biasa maupun Samaran), lalu halaman dimuat ulang. Data situs lain tidak disentuh; pengguna keluar dari akun di situs itu. Ada dialog konfirmasi menyebut nama situsnya dulu.
+
 ## [1.3.49] - 2026-12-22
 
 - Mode Samaran sekarang mendukung OPFS: tab samaran memakai data store persisten terisolasi khusus sesi (iOS 17+), bukan lagi non-persisten yang ditolak WebKit untuk `navigator.storage.getDirectory()` — situs yang menyimpan media di OPFS (mis. Venice) yang sebelumnya gagal "Browser not supported" di Samaran kini bisa jalan, sama seperti tab biasa. Cookie/storage samaran tetap tidak nyampur tab biasa; store sesi dihapus total saat tab samaran terakhir ditutup, dan sisa store yatim akibat crash disapu saat app launch berikutnya. Selama sesi Samaran terbuka datanya ada di store terisolasi di disk, bukan murni RAM. iOS di bawah 17 tetap non-persisten seperti sebelumnya. Proxy browsing tetap diterapkan ke store samaran.
