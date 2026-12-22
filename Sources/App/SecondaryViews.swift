@@ -1482,6 +1482,12 @@ struct WQDirView: View {
                     Image(systemName: "folder.fill")
                         .font(.system(size: 26, weight: .semibold))
                         .foregroundStyle(LinearGradient(colors: [Color.mjrAccent, Color.indigo], startPoint: .topLeading, endPoint: .bottomTrailing))
+                } else if PackageIcon.supportedExtensions.contains(url.pathExtension.lowercased()) {
+                    // IPA/APK/EXE: ikon aplikasi aslinya, sama seperti
+                    // baris unduhan (v1.3.52).
+                    FilePackageIconView(url: url, size: 52,
+                                        fallbackSymbol: iconFor(url),
+                                        fallbackTint: DownloadCategory.from(fileName: url.lastPathComponent, mime: nil).mjrTint)
                 } else {
                     Image(systemName: iconFor(url))
                         .font(.system(size: 24, weight: .semibold))
