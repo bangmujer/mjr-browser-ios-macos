@@ -8115,6 +8115,7 @@ struct BrowserView: View {
     @State private var showingBackHistory = false
     @State private var showingForwardHistory = false
     @State private var showingClearData = false
+    @State private var showingClearSiteConfirm = false
     @State private var showingReader = false
     @State private var readerTitle = ""
     @State private var readerHTML = ""
@@ -8438,6 +8439,9 @@ struct BrowserView: View {
             Button { showingAdBlock = true } label: { Label("AdBlock & ekstensi", systemImage: "shield") }
             Button { showingPasswords = true } label: { Label("Kata Sandi", systemImage: "key.fill") }
             Button { showingClearData = true } label: { Label("Hapus Data…", systemImage: "trash") }
+            if !host.isEmpty {
+                Button { showingClearSiteConfirm = true } label: { Label("Hapus data situs ini (\(host))", systemImage: "trash.slash") }
+            }
             Divider()
             Button {
                 teraboxPrefillURL = session.selectedTab?.urlString ?? ""
@@ -8856,6 +8860,7 @@ struct BrowserView: View {
             let compat = hostMatches(host, in: store.browserSettings.drmCompatHosts)
             site.append(MenuGridItem(label: compat ? "Mode kompatibilitas di situs ini ✓" : "Mode kompatibilitas di situs ini", systemImage: "play.display", isActive: compat) { toggleCompatMode(for: host) })
             if !isStart {
+                site.append(MenuGridItem(label: "Hapus data situs ini", systemImage: "trash.slash") { showingClearSiteConfirm = true })
                 site.append(MenuGridItem(label: "Perkecil tampilan", systemImage: "minus.magnifyingglass") { adjustZoom(by: -0.1) })
                 site.append(MenuGridItem(label: "Perbesar tampilan", systemImage: "plus.magnifyingglass") { adjustZoom(by: 0.1) })
                 site.append(MenuGridItem(label: "Reset zoom ke 100%", systemImage: "arrow.counterclockwise", isEnabled: zoomScale(for: host) != 1.0) { resetZoom() })
@@ -9672,6 +9677,13 @@ struct BrowserView: View {
                 .mjrSheetGlass()
                 .scrollContentBackground(.hidden)
         }
+        .confirmationDialog("Hapus data \(session.selectedTab?.host ?? "situs ini")?",
+                            isPresented: $showingClearSiteConfirm, titleVisibility: .visible) {
+            Button("Hapus data situs ini", role: .destructive) { clearCurrentSiteData() }
+            Button("Batal", role: .cancel) {}
+        } message: {
+            Text("Cookie, local storage, IndexedDB, cache halaman, service worker, dan OPFS situs ini dihapus dari tab \(session.selectedTab?.isIncognito == true ? "samaran" : "biasa") ini, lalu halaman dimuat ulang. Kamu akan keluar dari akun di situs ini. Data situs lain tidak disentuh.")
+        }
         .sheet(isPresented: $showingReader) {
             ReaderView(title: readerTitle, articleHTML: readerHTML)
                 .mjrSheetGlass()
@@ -10351,6 +10363,82 @@ struct BrowserView: View {
 
     /// Per-site freeze-timer toggle: adds/removes the current host.
     /// Settings changes re-apply rules and reload via onReceive.
+    /// Hapus data situs yang sedang dibuka saja (v1.3.50): cookie
+    /// domain ini + storage origin ini (local/session storage,
+    /// IndexedDB, Cache Storage, service worker, OPFS) di data
+    /// store tab aktif — tab biasa maupun samaran. Jalur
+    /// fetchDataRecords sengaja tidak dipakai: completion-nya
+    /// pernah menggantung selamanya (v1.2.10). Cookie dihapus lewat
+    /// httpCookieStore, storage lewat JS di origin halaman, lalu
+    /// halaman dimuat ulang supaya situs mulai dari keadaan bersih.
+    private func clearCurrentSiteData() {
+        guard let tab = session.selectedTab, !tab.host.isEmpty,
+              let webView = session.webViews[tab.id] else { return }
+        let host = tab.host.lowercased()
+        let cookieStore = webView.configuration.websiteDataStore.httpCookieStore
+        capturedNotice = "Menghapus data \(host)…"
+        var finished = false
+        let finish: () -> Void = {
+            guard !finished else { return }
+            finished = true
+            capturedNotice = "Data \(host) dihapus, halaman dimuat ulang."
+            webView.reload()
+        }
+        let script = """
+        try { localStorage.clear(); } catch (e) {}
+        try { sessionStorage.clear(); } catch (e) {}
+        try {
+          if (window.caches) {
+            const keys = await caches.keys();
+            await Promise.all(keys.map(k => caches.delete(k)));
+          }
+        } catch (e) {}
+        try {
+          if (navigator.serviceWorker) {
+            const regs = await navigator.serviceWorker.getRegistrations();
+            await Promise.all(regs.map(r => r.unregister()));
+          }
+        } catch (e) {}
+        try {
+          if (indexedDB.databases) {
+            const dbs = await indexedDB.databases();
+            await Promise.all(dbs.map(d => new Promise(res => {
+              const q = indexedDB.deleteDatabase(d.name);
+              q.onsuccess = q.onerror = q.onblocked = () => res();
+            })));
+          }
+        } catch (e) {}
+        try {
+          if (navigator.storage && navigator.storage.getDirectory) {
+            const root = await navigator.storage.getDirectory();
+            for await (const name of root.keys()) {
+              await root.removeEntry(name, { recursive: true });
+            }
+          }
+        } catch (e) {}
+        return 'ok';
+        """
+        webView.callAsyncJavaScript(script, arguments: [:], in: nil, in: .page) { _ in
+            cookieStore.getAllCookies { cookies in
+                let mine = cookies.filter { cookie in
+                    let domain = cookie.domain.lowercased().trimmingCharacters(in: CharacterSet(charactersIn: "."))
+                    return host == domain || host.hasSuffix("." + domain) || domain.hasSuffix("." + host)
+                }
+                guard !mine.isEmpty else { DispatchQueue.main.async { finish() }; return }
+                var remaining = mine.count
+                for cookie in mine {
+                    cookieStore.delete(cookie) {
+                        remaining -= 1
+                        if remaining == 0 { DispatchQueue.main.async { finish() } }
+                    }
+                }
+            }
+        }
+        // Jangan pernah macet: muat ulang juga kalau ada langkah
+        // yang tidak merespons (pola timeout ClearDataView).
+        DispatchQueue.main.asyncAfter(deadline: .now() + 8) { finish() }
+    }
+
     private func toggleFreezeTimer(for host: String) {
         let host = BrowserSession.cleanHostEntry(host)
         var hosts = store.browserSettings.freezeTimerHosts
