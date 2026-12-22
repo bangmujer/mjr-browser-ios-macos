@@ -8116,6 +8116,7 @@ struct BrowserView: View {
     @State private var showingForwardHistory = false
     @State private var showingClearData = false
     @State private var showingClearSiteConfirm = false
+    @State private var showingProxySwitch = false
     @State private var showingReader = false
     @State private var readerTitle = ""
     @State private var readerHTML = ""
@@ -8841,6 +8842,7 @@ struct BrowserView: View {
             MenuGridItem(label: "AdBlock & ekstensi", systemImage: "shield") { showingAdBlock = true },
             MenuGridItem(label: "Kata Sandi", systemImage: "key.fill") { showingPasswords = true },
             MenuGridItem(label: "Hapus Data…", systemImage: "trash") { showingClearData = true },
+            MenuGridItem(label: "Ganti proxy", systemImage: "arrow.triangle.2.circlepath") { showingProxySwitch = true },
         ]
 
         // 5. Navigasi & tab. (v1.3.1: Tab Baru/Maju/Riwayat maju/
@@ -9676,6 +9678,23 @@ struct BrowserView: View {
             ClearDataView()
                 .mjrSheetGlass()
                 .scrollContentBackground(.hidden)
+        }
+        .sheet(isPresented: $showingProxySwitch) {
+            ProxyQuickSwitchView { profile in
+                if let profile {
+                    store.settings.proxyType = profile.type
+                    store.settings.proxyHost = profile.host
+                    store.settings.proxyPort = profile.port
+                    store.settings.proxyEnabled = true
+                    capturedNotice = "Proxy: \(profile.label). Halaman dimuat ulang."
+                } else {
+                    store.settings.proxyEnabled = false
+                    capturedNotice = "Proxy mati, koneksi langsung. Halaman dimuat ulang."
+                }
+                session.reload()
+            }
+            .mjrSheetGlass()
+            .scrollContentBackground(.hidden)
         }
         .confirmationDialog("Hapus data \(session.selectedTab?.host ?? "situs ini")?",
                             isPresented: $showingClearSiteConfirm, titleVisibility: .visible) {
@@ -12531,6 +12550,73 @@ struct EditBookmarkView: View {
                     }
                 }
             }
+        }
+    }
+}
+
+/// Ganti proxy cepat (v1.3.51): daftar profil proxy tersimpan +
+/// koneksi langsung, tanda centang di yang aktif. Profil ditambah
+/// dari Pengaturan > Jaringan ("Simpan proxy saat ini").
+struct ProxyQuickSwitchView: View {
+    @EnvironmentObject var store: DownloadStore
+    @Environment(\.dismiss) var dismiss
+    var onPick: (ProxyProfile?) -> Void
+    @State private var profiles: [ProxyProfile] = []
+
+    private func isActive(_ profile: ProxyProfile) -> Bool {
+        store.settings.proxyEnabled
+            && store.settings.proxyType == profile.type
+            && store.settings.proxyHost == profile.host
+            && store.settings.proxyPort == profile.port
+    }
+
+    var body: some View {
+        NavigationStack {
+            List {
+                Button {
+                    onPick(nil); dismiss()
+                } label: {
+                    HStack {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Langsung (tanpa proxy)").foregroundStyle(.primary)
+                            Text("IP asli perangkat").font(.caption).foregroundStyle(.secondary)
+                        }
+                        Spacer()
+                        if !store.settings.proxyEnabled {
+                            Image(systemName: "checkmark").foregroundStyle(.blue)
+                        }
+                    }
+                }
+                ForEach(profiles) { profile in
+                    Button {
+                        onPick(profile); dismiss()
+                    } label: {
+                        HStack {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(profile.label).foregroundStyle(.primary)
+                                Text(profile.detail).font(.caption).foregroundStyle(.secondary)
+                            }
+                            Spacer()
+                            if isActive(profile) {
+                                Image(systemName: "checkmark").foregroundStyle(.blue)
+                            }
+                        }
+                    }
+                }
+                .onDelete { offsets in
+                    profiles.remove(atOffsets: offsets)
+                    ProxyProfiles.save(profiles)
+                }
+                if profiles.isEmpty {
+                    Text("Belum ada profil proxy. Isi host/port di Pengaturan > Jaringan, lalu ketuk \"Simpan proxy saat ini\" di sana.")
+                        .font(.caption).foregroundStyle(.secondary)
+                }
+            }
+            .navigationTitle("Ganti Proxy")
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Tutup") { dismiss() } }
+            }
+            .onAppear { profiles = ProxyProfiles.load() }
         }
     }
 }

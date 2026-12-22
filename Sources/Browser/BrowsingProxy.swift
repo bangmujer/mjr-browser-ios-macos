@@ -122,3 +122,45 @@ enum BrowsingProxy {
         return [ProxyConfiguration(httpCONNECTProxy: endpoint, tlsOptions: nil)]
     }
 }
+
+/// Profil proxy tersimpan (v1.3.51): daftar proxy + ganti cepat.
+/// Disimpan terpisah di UserDefaults supaya skema AppSettings
+/// tidak berubah (decode settings lama tidak boleh gagal hanya
+/// karena field baru). Proxy aktif tetap field proxy* di
+/// AppSettings; profil hanya jalan pintas mengisinya.
+struct ProxyProfile: Codable, Identifiable, Equatable {
+    var id: UUID = UUID()
+    var name: String
+    var type: String // HTTP / SOCKS
+    var host: String
+    var port: Int
+    var label: String { name.isEmpty ? "\(host):\(port)" : name }
+    var detail: String { "\(type) \(host):\(port)" }
+}
+
+enum ProxyProfiles {
+    private static let key = "mjr-proxy-profiles"
+    static func load() -> [ProxyProfile] {
+        guard let data = UserDefaults.standard.data(forKey: key),
+              let decoded = try? JSONDecoder().decode([ProxyProfile].self, from: data) else { return [] }
+        return decoded
+    }
+    static func save(_ profiles: [ProxyProfile]) {
+        if let data = try? JSONEncoder().encode(profiles) {
+            UserDefaults.standard.set(data, forKey: key)
+        }
+    }
+    /// Simpan proxy saat ini sebagai profil; duplikat host/port/type
+    /// yang sama tidak ditambah dua kali.
+    @discardableResult
+    static func addCurrent(type: String, host: String, port: Int) -> [ProxyProfile] {
+        var profiles = load()
+        let cleanHost = host.trimmingCharacters(in: .whitespaces)
+        guard !cleanHost.isEmpty, (1...65535).contains(port) else { return profiles }
+        if !profiles.contains(where: { $0.type == type && $0.host == cleanHost && $0.port == port }) {
+            profiles.append(ProxyProfile(name: "\(cleanHost):\(port)", type: type, host: cleanHost, port: port))
+            save(profiles)
+        }
+        return profiles
+    }
+}
