@@ -81,16 +81,16 @@ struct AIChatView: View {
         ZStack(alignment: .leading) {
             NavigationStack {
             VStack(spacing: 0) {
-                // Header ala mockup: tombol riwayat (lencana = jumlah
-                // chat tersimpan), judul + status model, tombol
-                // pengaturan (titik biru kalau kunci belum diisi).
-                HStack {
+                // Header Opsi A (v1.3.53, native minimal): tombol
+                // riwayat, pil model (ketuk = pemilih model cepat,
+                // titik = status kunci), pil Baru, pengaturan.
+                HStack(spacing: 10) {
                     Button { showingSidebar = true } label: {
                         ZStack(alignment: .topTrailing) {
                             Image(systemName: "sidebar.left")
-                                .font(.system(size: 17, weight: .semibold))
-                                .foregroundStyle(Color.mjrAccent)
-                                .frame(width: 44, height: 44)
+                                .font(.system(size: 16, weight: .semibold))
+                                .foregroundStyle(.primary)
+                                .frame(width: 40, height: 40)
                                 .background(Color.mjrSurface, in: Circle())
                                 .overlay(Circle().strokeBorder(Color.mjrBorder, lineWidth: 1))
                             if chatStore.sessions.count > 0 {
@@ -104,19 +104,37 @@ struct AIChatView: View {
                         }
                     }
                     .buttonStyle(.plain)
-                    Spacer()
-                    VStack(spacing: 2) {
-                        Text("AI Asisten").font(.headline)
-                        Text("Model: \(modelDisplayName) • \(keySaved ? "Kunci terisi" : "Kunci belum diisi")")
-                            .font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                    Button { showingModelPicker = true } label: {
+                        HStack(spacing: 6) {
+                            Circle().fill(keySaved ? Color.mjrSuccess : Color.mjrWarning).frame(width: 8, height: 8)
+                            Text("\(provider.displayName) · \(modelDisplayName)")
+                                .font(.subheadline).fontWeight(.semibold).lineLimit(1)
+                            Image(systemName: "chevron.down").font(.caption2.weight(.semibold)).foregroundStyle(.secondary)
+                        }
+                        .foregroundStyle(.primary)
+                        .padding(.horizontal, 13).padding(.vertical, 9)
+                        .background(Color.mjrSurface, in: Capsule())
+                        .overlay(Capsule().strokeBorder(Color.mjrBorder, lineWidth: 1))
                     }
+                    .buttonStyle(.plain)
                     Spacer()
+                    Button { startNewChat() } label: {
+                        HStack(spacing: 4) {
+                            Image(systemName: "plus").font(.caption.weight(.bold))
+                            Text("Baru").font(.subheadline).fontWeight(.semibold)
+                        }
+                        .foregroundStyle(.primary)
+                        .padding(.horizontal, 13).padding(.vertical, 9)
+                        .background(Color.mjrSurface, in: Capsule())
+                        .overlay(Capsule().strokeBorder(Color.mjrBorder, lineWidth: 1))
+                    }
+                    .buttonStyle(.plain)
                     Button { showingSettings = true } label: {
                         ZStack(alignment: .topTrailing) {
                             Image(systemName: "gearshape")
-                                .font(.system(size: 17, weight: .semibold))
-                                .foregroundStyle(Color.mjrAccent)
-                                .frame(width: 44, height: 44)
+                                .font(.system(size: 16, weight: .semibold))
+                                .foregroundStyle(.primary)
+                                .frame(width: 40, height: 40)
                                 .background(Color.mjrSurface, in: Circle())
                                 .overlay(Circle().strokeBorder(Color.mjrBorder, lineWidth: 1))
                             if !keySaved {
@@ -129,38 +147,6 @@ struct AIChatView: View {
                     .buttonStyle(.plain)
                 }
                 .padding(.horizontal, 16).padding(.top, 10)
-                // Kartu pemilih model: ketuk untuk membuka pemilih
-                // model cepat. Pil modenya menunjukkan Mode Agen
-                // (perkakas aktif) atau Fast Mode (jawab langsung
-                // tanpa perkakas).
-                Button { showingModelPicker = true } label: {
-                    HStack(spacing: 12) {
-                        Image(systemName: "sparkles")
-                            .font(.system(size: 20, weight: .semibold))
-                            .foregroundStyle(.white)
-                            .frame(width: 44, height: 44)
-                            .background(LinearGradient(colors: [Color.mjrAccent, Color.purple], startPoint: .topLeading, endPoint: .bottomTrailing), in: RoundedRectangle(cornerRadius: 14))
-                        VStack(alignment: .leading, spacing: 5) {
-                            HStack(spacing: 5) {
-                                Text(modelDisplayName).font(.headline).lineLimit(1)
-                                Image(systemName: "chevron.down").font(.caption).foregroundStyle(.secondary)
-                                Circle().fill(keySaved ? Color.mjrSuccess : Color.mjrWarning).frame(width: 8, height: 8)
-                            }
-                            Text(agentToolsActive ? "Mode Agen" : "Fast Mode")
-                                .font(.caption).fontWeight(.semibold)
-                                .foregroundStyle(Color.mjrSuccess)
-                                .padding(.horizontal, 8).padding(.vertical, 3)
-                                .background(Color.mjrSuccess.opacity(0.12), in: Capsule())
-                        }
-                        Spacer()
-                    }
-                    .padding(12)
-                    .background(Color.mjrSurface, in: RoundedRectangle(cornerRadius: 20))
-                    .overlay(RoundedRectangle(cornerRadius: 20).strokeBorder(Color.mjrBorder, lineWidth: 1))
-                    .shadow(color: .black.opacity(0.05), radius: 6, y: 2)
-                }
-                .buttonStyle(.plain)
-                .padding(.horizontal, 16).padding(.top, 12)
                 ScrollViewReader { proxy in
                     ScrollView {
                         LazyVStack(alignment: .leading, spacing: 10) {
@@ -295,7 +281,7 @@ struct AIChatView: View {
                                 .rotationEffect(.degrees(composerActionsExpanded ? 45 : 0))
                         }
                         .disabled(isLoading)
-                        TextField("Tulis pesan…", text: $draft, axis: .vertical)
+                        TextField("Tanya AI Asisten…", text: $draft, axis: .vertical)
                             .lineLimit(1...4)
                             .focused($inputFocused)
                             .padding(.vertical, 8)
@@ -545,69 +531,68 @@ struct AIChatView: View {
     }
 
     private var emptyState: some View {
-        VStack(spacing: 14) {
-            // Identitas asisten: avatar robot + status online.
-            ZStack(alignment: .bottomTrailing) {
-                MisterAIAvatar(size: 72)
-                Circle().fill(keySaved ? Color.mjrSuccess : Color.mjrWarning)
-                    .frame(width: 16, height: 16)
-                    .overlay(Circle().strokeBorder(Color.mjrBackground, lineWidth: 3))
-                    .offset(x: -2, y: -2)
-            }
-            VStack(spacing: 4) {
-                Text("Mister AI").font(.title3).fontWeight(.bold)
-                Text(keySaved ? "Kunci terisi • Siap membantu" : "Kunci API belum diisi")
+        // Opsi A (v1.3.53): sapaan besar rata kiri + daftar saran
+        // satu kartu, ikon lingkaran pastel. Nama asisten "AI
+        // Asisten" (permintaan Ruslim, bukan Mister AI).
+        VStack(alignment: .leading, spacing: 18) {
+            VStack(alignment: .leading, spacing: 6) {
+                Text("Halo, mau\ndibantu apa?")
+                    .font(.system(size: 32, weight: .bold))
+                    .lineSpacing(2)
+                Text(keySaved ? "Tanya apa saja, atau mulai dari saran ini." : "Kunci API belum diisi — isi dulu biar bisa menjawab.")
                     .font(.subheadline).foregroundStyle(.secondary)
             }
-            Text("Halo! Ada yang bisa saya bantu hari ini?")
-                .font(.subheadline)
-                .multilineTextAlignment(.center)
-            // Kartu saran cepat untuk chat baru.
-            LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 10) {
+            .padding(.top, 36)
+            VStack(spacing: 0) {
                 ForEach(suggestionPrompts.indices, id: \.self) { i in
                     let suggestion = suggestionPrompts[i]
                     Button { sendSuggestion(suggestion.text) } label: {
-                        HStack(spacing: 8) {
-                            Image(systemName: suggestion.icon).foregroundStyle(Color.mjrAccent)
-                            Text(suggestion.text).font(.subheadline).lineLimit(2)
+                        HStack(spacing: 12) {
+                            Image(systemName: suggestion.icon)
+                                .font(.system(size: 14, weight: .semibold))
+                                .foregroundStyle(suggestionTint(i))
+                                .frame(width: 32, height: 32)
+                                .background(suggestionTint(i).opacity(0.14), in: Circle())
+                            Text(suggestion.text).font(.body).foregroundStyle(.primary)
                             Spacer()
+                            Image(systemName: "chevron.right").font(.caption.weight(.semibold)).foregroundStyle(.tertiary)
                         }
-                        .padding(.horizontal, 12).padding(.vertical, 12)
-                        .background(Color.mjrSurface, in: RoundedRectangle(cornerRadius: 16))
-                        .overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(Color.mjrBorder, lineWidth: 1))
+                        .padding(.horizontal, 16).padding(.vertical, 13)
+                        .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
                     .disabled(isLoading)
+                    if i < suggestionPrompts.count - 1 {
+                        Divider().padding(.leading, 60)
+                    }
                 }
             }
-            VStack(spacing: 6) {
-                Text("\(provider.displayName) · \(modelDisplayName)")
-                    .font(.subheadline).foregroundStyle(.secondary)
-                if provider == .custom {
-                    Text(endpoint.isEmpty ? "Endpoint belum diisi." : endpoint)
-                        .font(.caption).foregroundStyle(.secondary)
+            .background(Color.mjrSurface, in: RoundedRectangle(cornerRadius: 20))
+            .overlay(RoundedRectangle(cornerRadius: 20).strokeBorder(Color.mjrBorder, lineWidth: 1))
+            VStack(alignment: .leading, spacing: 6) {
+                Text("\(provider.displayName) · \(modelDisplayName)\(agentToolsActive ? " · Mode Agen" : "")")
+                    .font(.caption).foregroundStyle(.secondary)
+                if provider == .custom, !endpoint.isEmpty {
+                    Text(endpoint).font(.caption).foregroundStyle(.secondary).lineLimit(1)
                 }
                 if apiKey.isEmpty {
                     Button("Isi API key dulu") { showingSettings = true }
-                        .font(.subheadline)
-                        .padding(.horizontal, 12).padding(.vertical, 8)
-                        .background(Color(.secondarySystemBackground), in: Capsule())
+                        .font(.subheadline).fontWeight(.semibold)
+                        .padding(.horizontal, 14).padding(.vertical, 8)
+                        .background(Color.mjrAccent.opacity(0.12), in: Capsule())
                 }
-                Text("Chat tersimpan di perangkat ini — buka sidebar untuk melihat proyek dan chat lama.")
+                Text("Chat tersimpan di perangkat ini — buka sidebar untuk proyek dan chat lama.")
                     .font(.caption).foregroundStyle(.secondary)
-                    .multilineTextAlignment(.center)
-                if agentToolsActive {
-                    Text("Mode agen aktif: AI bisa memeriksa file, download, dan tab browser lewat perkakas.")
-                        .font(.caption).foregroundStyle(.secondary)
-                        .multilineTextAlignment(.center)
-                }
-                // Build stamp, so a screenshot always proves which build is installed.
                 Text("Build \(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "?")")
                     .font(.caption2).foregroundStyle(.tertiary)
             }
         }
-        .frame(maxWidth: .infinity)
-        .padding(.top, 24)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, 8)
+    }
+
+    private func suggestionTint(_ index: Int) -> Color {
+        [Color.mjrAccent, Color.mjrSuccess, Color.purple, Color.orange][index % 4]
     }
 
     // MARK: - Sidebar: projects (Kimi-style) and chats
@@ -862,7 +847,7 @@ struct AIChatView: View {
                 }
             VStack(alignment: message.role == "user" ? .trailing : .leading, spacing: 6) {
                 if message.role == "assistant" {
-                    Text("Mister AI").font(.subheadline).fontWeight(.semibold)
+                    Text("AI Asisten").font(.subheadline).fontWeight(.semibold)
                 }
                 if let att = message.attachment {
                     if att.isImage, let uiImage = UIImage(data: att.data) {
