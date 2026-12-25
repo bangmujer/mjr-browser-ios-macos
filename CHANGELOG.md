@@ -1,3 +1,7 @@
+## [1.3.53] - 2026-12-25
+
+- Tab AI didesain ulang (Opsi A, native minimal): header pil model + tombol Baru, sapaan besar dan daftar saran satu kartu berikon lingkaran pastel di layar kosong. Nama asisten diganti "AI Asisten". Semua fungsi lama dipertahankan: pemilih model, sidebar proyek/chat, lampiran, mikrofon, mode agen, buat gambar, pengaturan kunci.
+
 ## [1.3.52] - 2026-12-23
 
 - File Saya: file IPA/APK/EXE kini menampilkan ikon aplikasi aslinya (ekstraksi + cache yang sama dengan baris unduhan), bukan ikon kategori generik. File lain tidak berubah; paket yang ikonnya tidak terbaca tetap jatuh ke ikon generik.
