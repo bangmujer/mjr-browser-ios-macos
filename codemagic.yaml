@@ -1,0 +1,42 @@
+workflows:
+  mjr-chromium-ios:
+    name: MJR Browser Chromium iOS (ukur build)
+    max_build_duration: 120
+    instance_type: mac_mini_m2
+    environment:
+      xcode: latest
+    scripts:
+      - name: Info mesin
+        script: |
+          sw_vers; xcodebuild -version; df -h /; sysctl -n hw.memsize; sysctl -n hw.ncpu
+      - name: depot_tools + checkout Chromium
+        script: |
+          set -e
+          cd "$HOME"
+          git clone --depth 1 https://chromium.googlesource.com/chromium/tools/depot_tools.git
+          export PATH="$HOME/depot_tools:$PATH"
+          mkdir -p "$HOME/blinker-build" && cd "$HOME/blinker-build"
+          gclient config --spec='solutions = [{"name": "src", "url": "https://chromium.googlesource.com/chromium/src.git", "managed": False, "custom_deps": {}, "custom_vars": {}}]; target_os = ["ios"]; target_os_only = True'
+          time gclient sync --nohooks --revision src@4d790f9eb4c8abe65b8aaa3feba664e7c734ba56
+          df -h /
+      - name: Overlay MJR + hooks
+        script: |
+          set -e
+          export PATH="$HOME/depot_tools:$PATH"
+          cd "$CM_BUILD_DIR/chromium" && unzip -o chromium-assets.zip -d . >/dev/null || true
+          rsync -a "$CM_BUILD_DIR/chromium/src/" "$HOME/blinker-build/src/"
+          cd "$HOME/blinker-build/src"
+          time gclient runhooks
+      - name: gn gen + build content_shell
+        script: |
+          set -e
+          export PATH="$HOME/depot_tools:$PATH"
+          cd "$HOME/blinker-build/src"
+          mkdir -p out/blink15
+          cp "$CM_BUILD_DIR/chromium/build_args.gn" out/blink15/args.gn
+          gn gen out/blink15
+          time autoninja -C out/blink15 content_shell
+          ls -la out/blink15/content_shell.app || true
+          df -h /
+    artifacts:
+      - $HOME/blinker-build/src/out/blink15/content_shell.app
