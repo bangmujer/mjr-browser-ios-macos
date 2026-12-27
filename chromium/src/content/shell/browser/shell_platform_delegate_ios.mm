@@ -338,14 +338,14 @@ static void BlinkFetchFirstIcon(NSArray<NSURL*>* candidates,
 
 static NSArray* BlinkDefaultShortcuts(void) {
   return @[
-    @{@"title" : @"GitHub", @"url" : @"https://github.com"},
-    @{@"title" : @"Reddit", @"url" : @"https://www.reddit.com"},
-    @{@"title" : @"YouTube", @"url" : @"https://www.youtube.com"},
     @{@"title" : @"Google", @"url" : @"https://www.google.com"},
-    @{@"title" : @"Gmail", @"url" : @"https://mail.google.com"},
-    @{@"title" : @"Proton", @"url" : @"https://mail.proton.me"},
-    @{@"title" : @"ChatGPT", @"url" : @"https://chatgpt.com"},
-    @{@"title" : @"Claude", @"url" : @"https://claude.ai/new"},
+    @{@"title" : @"YouTube", @"url" : @"https://www.youtube.com"},
+    @{@"title" : @"GitHub", @"url" : @"https://github.com"},
+    @{@"title" : @"Venice", @"url" : @"https://venice.ai"},
+    @{@"title" : @"Sfile", @"url" : @"https://sfile.mobi"},
+    @{@"title" : @"Telegram", @"url" : @"https://web.telegram.org"},
+    @{@"title" : @"WhatsApp", @"url" : @"https://web.whatsapp.com"},
+    @{@"title" : @"Instagram", @"url" : @"https://www.instagram.com"},
   ];
 }
 
@@ -3450,6 +3450,50 @@ typedef NS_ENUM(NSInteger, BlinkTabState) {
 }
 
 // Кнопка закриття мала, тож дотик трохи поза її краєм теж її.
+- (UIStackView*)makeRecentList {
+  UIStackView* stack = [[UIStackView alloc] init];
+  stack.axis = UILayoutConstraintAxisVertical;
+  stack.spacing = 6;
+  UILabel* header = [[UILabel alloc] init];
+  header.text = @"Terakhir dibuka";
+  header.textColor = [UIColor whiteColor];
+  header.font = [UIFont systemFontOfSize:19 weight:UIFontWeightSemibold];
+  [stack addArrangedSubview:header];
+  NSArray<NSString*>* history =
+      [[NSUserDefaults standardUserDefaults] stringArrayForKey:@"BlinkHistory"];
+  NSInteger shown = 0;
+  for (NSString* url in history) {
+    if (shown >= 3) break;
+    UIButton* row = [UIButton buttonWithType:UIButtonTypeSystem];
+    [row setTitle:url forState:UIControlStateNormal];
+    [row setTitleColor:[UIColor colorWithWhite:0.85 alpha:1.0]
+              forState:UIControlStateNormal];
+    row.titleLabel.font = [UIFont systemFontOfSize:15];
+    row.titleLabel.lineBreakMode = NSLineBreakByTruncatingTail;
+    row.contentHorizontalAlignment = UIControlContentHorizontalAlignmentLeft;
+    row.accessibilityIdentifier = url;
+    [row addTarget:self
+                  action:@selector(recentTapped:)
+        forControlEvents:UIControlEventTouchUpInside];
+    [stack addArrangedSubview:row];
+    shown++;
+  }
+  if (shown == 0) {
+    UILabel* empty = [[UILabel alloc] init];
+    empty.text = @"Belum ada riwayat";
+    empty.textColor = [UIColor colorWithWhite:0.55 alpha:1.0];
+    empty.font = [UIFont systemFontOfSize:14];
+    [stack addArrangedSubview:empty];
+  }
+  return stack;
+}
+
+- (void)recentTapped:(UIButton*)sender {
+  if (self.onNavigate && sender.accessibilityIdentifier.length) {
+    self.onNavigate(sender.accessibilityIdentifier);
+  }
+}
+
 - (UIView*)hitTest:(CGPoint)point withEvent:(UIEvent*)event {
   const CGRect target = CGRectInset(_closeButton.frame, -10, -10);
   if (CGRectContainsPoint(target, point) && !_closeButton.hidden) {
@@ -3861,10 +3905,34 @@ typedef NS_ENUM(NSInteger, BlinkTabState) {
 
     _shortcutGrid = [self makeShortcutGrid];
 
+    // MJR start page, mengikuti MJR Browser WKWebView: judul, Favorit,
+    // Terakhir dibuka, catatan privasi.
+    UILabel* title = [[UILabel alloc] init];
+    title.text = @"MJR Browser";
+    title.textColor = [UIColor whiteColor];
+    title.font = [UIFont systemFontOfSize:30 weight:UIFontWeightBold];
+    UILabel* subtitle = [[UILabel alloc] init];
+    subtitle.text = @"Chromium \u00b7 Blink + V8";
+    subtitle.textColor = [UIColor colorWithWhite:0.55 alpha:1.0];
+    subtitle.font = [UIFont systemFontOfSize:14];
+    UILabel* favoritesLabel = [[UILabel alloc] init];
+    favoritesLabel.text = @"Favorit";
+    favoritesLabel.textColor = [UIColor whiteColor];
+    favoritesLabel.font = [UIFont systemFontOfSize:19 weight:UIFontWeightSemibold];
+    UIStackView* recent = [self makeRecentList];
+    UILabel* privacy = [[UILabel alloc] init];
+    privacy.text = @"Pelacak diblokir \u00b7 Laporan Privasi di menu";
+    privacy.textColor = [UIColor colorWithWhite:0.55 alpha:1.0];
+    privacy.font = [UIFont systemFontOfSize:13];
+    privacy.textAlignment = NSTextAlignmentCenter;
+
     UIStackView* column = [[UIStackView alloc]
-        initWithArrangedSubviews:@[ logo, _search, _shortcutGrid ]];
+        initWithArrangedSubviews:@[
+          logo, title, subtitle, _search, favoritesLabel, _shortcutGrid,
+          recent, privacy
+        ]];
     column.axis = UILayoutConstraintAxisVertical;
-    column.alignment = UIStackViewAlignmentCenter;
+    column.alignment = UIStackViewAlignmentFill;
     column.spacing = 16;
     [column setCustomSpacing:28 afterView:_search];
     column.translatesAutoresizingMaskIntoConstraints = NO;
