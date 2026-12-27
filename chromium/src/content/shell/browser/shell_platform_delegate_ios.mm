@@ -2528,6 +2528,7 @@ class BlinkFindObserver : public content::WebContentsObserver {
 @property(nonatomic, strong) UIButton* forwardButton;
 @property(nonatomic, strong) UIButton* reloadOrStopButton;
 @property(nonatomic, strong) UIButton* menuButton;
+@property(nonatomic, strong) UIButton* tabsButton;
 @property(nonatomic, strong) UITextField* urlField;
 @property(nonatomic, strong) UIView* contentView;
 @property(nonatomic, strong) UIProgressView* loadingProgressView;
@@ -2569,6 +2570,7 @@ class BlinkFindObserver : public content::WebContentsObserver {
 - (void)showFindInPage;
 - (void)refreshAppearance;
 - (void)showMainMenu;
+- (void)showTabSwitcher;
 - (void)showSettings;
 - (void)openUserInput:(NSString*)input;
 - (void)handleURLBarSwipe:(UISwipeGestureRecognizer*)gesture;
@@ -5759,11 +5761,25 @@ static NSAttributedString* BlinkUpdateInline(NSString* line,
     [self.view addSubview:_toolbarBackgroundView];
     [_toolbarBackgroundView addArrangedSubview:_toolbarContentView];
 
+    // Bar bawah ala MJR WKWebView: back, forward, pill alamat, tab, menu.
+    // Reload pindah ke menu dan pull-to-refresh, seperti MJR utama.
+    self.tabsButton = [UIButton buttonWithType:UIButtonTypeSystem];
+    [self.tabsButton setImage:BlinkSystemImage(@"square.on.square")
+                     forState:UIControlStateNormal];
+    [self.tabsButton addTarget:self
+                        action:@selector(showTabSwitcher)
+              forControlEvents:UIControlEventTouchUpInside];
+    [self.menuButton setImage:BlinkSystemImage(@"ellipsis")
+                     forState:UIControlStateNormal];
+    _urlField.layer.cornerRadius = 22;
+    _urlField.clipsToBounds = YES;
+    _toolbarBackgroundView.layer.cornerRadius = 26;
+    _toolbarBackgroundView.clipsToBounds = YES;
     [_toolbarContentView addArrangedSubview:_backButton];
     [_toolbarContentView addArrangedSubview:_forwardButton];
-    [_toolbarContentView addArrangedSubview:_reloadOrStopButton];
-    [_toolbarContentView addArrangedSubview:_menuButton];
     [_toolbarContentView addArrangedSubview:_urlField];
+    [_toolbarContentView addArrangedSubview:self.tabsButton];
+    [_toolbarContentView addArrangedSubview:_menuButton];
 
     self.loadingProgressView = [[UIProgressView alloc]
         initWithProgressViewStyle:UIProgressViewStyleBar];
@@ -7354,6 +7370,9 @@ BlinkExtensionShortcutTargets() {
     [NSLayoutConstraint activateConstraints:_topPosConstraints];
     return;
   }
+  // MJR: bar selalu di bawah secara default.
+  [[NSUserDefaults standardUserDefaults]
+      registerDefaults:@{@"BlinkToolbarBottom" : @YES}];
   BOOL bottom =
       [[NSUserDefaults standardUserDefaults] boolForKey:@"BlinkToolbarBottom"];
   [NSLayoutConstraint deactivateConstraints:_loadingProgressConstraints];
@@ -7666,7 +7685,7 @@ typedef NS_ENUM(NSInteger, BlinkMenuRow) {
   __weak ContentShellWindowDelegate* weakSelf = self;
   bool isDesktop = _shell && content::BlinkIsDesktopSite(_shell->web_contents());
   BlinkListVC* vc = [[BlinkListVC alloc] init];
-  vc.title = BlinkL(@"Menu");
+  vc.title = @"MJR Browser";
   vc.compactRows = YES;
   vc.dismissOnSelect = NO;
   int zoomPercent = BlinkCurrentPageZoomPercent(_shell);
