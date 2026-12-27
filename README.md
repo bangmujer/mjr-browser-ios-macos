@@ -193,6 +193,22 @@ xcodebuild -project MJRBrowser.xcodeproj -scheme MJRBrowser -configuration Relea
 
 The `.app` inside the archive is packaged into the IPA the same way the workflow does it (`Payload/` + zip). No signing identity is required or used.
 
+## Chromium Variant (iOS, experimental)
+
+Alongside the WKWebView build, this repository carries an experimental
+Chromium-engine variant for iOS in [`chromium/`](chromium/README.md): Blink +
+V8 instead of WebKit, with MJR Browser name, icon, and bundle ID
+`com.bangmujer.mjrchrome`. It is based on
+[Blinker Fluid](https://github.com/Nodesclock/Blinker-Fluid) by Nodesclock
+(GPL-3.0) — full credit in [`chromium/README.md`](chromium/README.md).
+
+Device test on iPhone 15 / iOS 27.0 (2026-12-27): Speedometer 3.1 scored
+16.0 without JIT versus 28.96 for the WKWebView build, while venice.ai ran
+smoothly with native OPFS. JIT requires signing with your own Apple ID
+(`get-task-allow`) plus a JIT enabler such as StikDebug. Building the
+Chromium variant needs a Mac, Xcode 16.2, and about 120 GB of disk; it is
+not built by CI.
+
 ## Limitations
 
 iOS sandboxing rules out some capabilities, and a few features are experimental or unverified on device. The short version:
@@ -219,5 +235,7 @@ Downloads and browsing stay on the device. There is no account, no analytics, an
 ## License & Credits
 
 GPL-3.0 — see [LICENSE](LICENSE). Based on the ideas of [anefzaoui/misterdownloadmanager](https://github.com/anefzaoui/misterdownloadmanager) (GPL-3.0); this is a separate implementation, not affiliated with the original author.
+
+The Chromium iOS variant is based on [Blinker Fluid](https://github.com/Nodesclock/Blinker-Fluid) by Nodesclock (GPL-3.0), itself inspired by Reynard Browser by Minh Ton.
 
 Developed by [bangmujer](https://github.com/bangmujer). The Android, Windows, and Linux port lives in [misterdownloadmanager-multiplatform](https://github.com/bangmujer/misterdownloadmanager-multiplatform).
