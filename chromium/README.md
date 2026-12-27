@@ -25,3 +25,7 @@ membuktikan Chromium bisa jalan di iOS modern dan membuka source-nya.
 Ikon dan logo Blinker Fluid adalah karya Waguriii_draws dan tidak
 dipakai di varian MJR ini. Kredit juga untuk proyek Reynard Browser
 oleh Minh Ton yang menginspirasi Blinker Fluid, serta tim Chromium.
+
+Aset biner (ikon, SF Symbols, Assets.car) disimpan sebagai
+`chromium-assets.zip` di folder ini karena jalur push teks tidak membawa
+biner; ekstrak zip itu ke dalam `chromium/` sebelum build.
