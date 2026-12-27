@@ -17,13 +17,13 @@ workflows:
           export PATH="$HOME/depot_tools:$PATH"
           mkdir -p "$HOME/blinker-build" && cd "$HOME/blinker-build"
           gclient config --spec='solutions = [{"name": "src", "url": "https://chromium.googlesource.com/chromium/src.git", "managed": False, "custom_deps": {}, "custom_vars": {}}]; target_os = ["ios"]; target_os_only = True'
-          time gclient sync --nohooks --revision src@4d790f9eb4c8abe65b8aaa3feba664e7c734ba56
+          time gclient sync --no-history --nohooks --revision src@4d790f9eb4c8abe65b8aaa3feba664e7c734ba56
           df -h /
       - name: Overlay MJR + hooks
         script: |
           set -e
           export PATH="$HOME/depot_tools:$PATH"
-          cd "$CM_BUILD_DIR/chromium" && unzip -o chromium-assets.zip -d . >/dev/null || true
+          cd "$CM_BUILD_DIR/chromium" && unzip -o chromium-assets.zip -d . && ls -l src/content/shell/app/ios/resources/icons/AppIcon60x60@2x.png
           rsync -a "$CM_BUILD_DIR/chromium/src/" "$HOME/blinker-build/src/"
           cd "$HOME/blinker-build/src"
           time gclient runhooks
