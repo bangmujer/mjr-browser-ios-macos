@@ -5,6 +5,9 @@ workflows:
     instance_type: mac_mini_m2
     environment:
       xcode: latest
+    cache:
+      cache_paths:
+        - $HOME/.ccache
     scripts:
       - name: Info mesin
         script: |
@@ -32,10 +35,15 @@ workflows:
           set -e
           export PATH="$HOME/depot_tools:$PATH"
           cd "$HOME/blinker-build/src"
+          brew list ccache >/dev/null 2>&1 || brew install ccache
+          export CCACHE_DIR="$HOME/.ccache"
+          ccache --max-size=2.5G
+          ccache --show-stats || true
           mkdir -p out/blink15
           cp "$CM_BUILD_DIR/chromium/build_args.gn" out/blink15/args.gn
+          echo 'cc_wrapper = "ccache"' >> out/blink15/args.gn
           gn gen out/blink15
-          time autoninja -C out/blink15 content_shell
+          time autoninja -C out/blink15 content_shell; ccache --show-stats || true
           ls -la out/blink15/content_shell.app || true
           df -h /
     artifacts:
