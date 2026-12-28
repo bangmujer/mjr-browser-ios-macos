@@ -37,14 +37,35 @@ workflows:
           cd "$HOME/blinker-build/src"
           brew list ccache >/dev/null 2>&1 || brew install ccache
           export CCACHE_DIR="$HOME/.ccache"
-          ccache --max-size=2.5G
+          # Compiler Chromium diunduh ulang tiap run (mtime berubah), jadi
+          # identifikasi compiler dari isi binernya, bukan mtime+ukuran.
+          # Tanpa ini hash ccache beda antar-run dan hit rate bisa nol.
+          export CCACHE_COMPILERCHECK=content
+          # Depend mode + sloppiness modules: syarat ccache buat -fmodules,
+          # sekalian menghindari preprocessor di tiap cache miss.
+          export CCACHE_DEPEND=1
+          export CCACHE_SLOPPINESS=modules,include_file_mtime,include_file_ctime,time_macros,pch_defines,clang_index_store
+          export CCACHE_BASEDIR="$HOME"
+          # Kompresi lebih rapat biar muat lebih banyak objek di cache 3GB.
+          export CCACHE_COMPRESSLEVEL=3
+          ccache --max-size=2.8G
+          ccache --zero-stats || true
           ccache --show-stats || true
           mkdir -p out/blink15
           cp "$CM_BUILD_DIR/chromium/build_args.gn" out/blink15/args.gn
           echo 'cc_wrapper = "ccache"' >> out/blink15/args.gn
           gn gen out/blink15
-          time autoninja -C out/blink15 content_shell; ccache --show-stats || true
-          ls -la out/blink15/content_shell.app || true
+          set +e
+          time autoninja -C out/blink15 content_shell
+          build_status=$?
+          set -e
+          ccache --show-stats || true
           df -h /
+          if [ "$build_status" -ne 0 ]; then
+            echo "autoninja gagal dengan status $build_status"
+            exit "$build_status"
+          fi
+          test -d out/blink15/content_shell.app
+          ls -la out/blink15/content_shell.app
     artifacts:
       - $HOME/blinker-build/src/out/blink15/content_shell.app
